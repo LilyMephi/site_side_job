@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 3. Хранение и дедупликация — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 5–6: SQLite, снимки, история изменений, upsert, LAG, точный и нечёткий дедуп.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 3
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 3 из 8 · темы 5–6</p>
+      <h1>Хранение и дедупликация</h1>
+      <p class="lede">Продукт начинается там, где появляется ответ «что изменилось». Для этого нужна история, а чтобы история не врала — дедупликация.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t5">5. Хранение и история изменений</a></li>
+        <li><a href="#t6">6. Дедупликация</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t5" data-topic="t5">
+        <div class="topic-head">
+          <span class="num">05</span>
+          <h2>Хранение и история изменений</h2>
+          <label class="done"><input type="checkbox" data-check="t5"> пройдено</label>
+        </div>
+
+        <p class="lead">Клиенту нужен ответ «что изменилось», а не «текущая цена». Одна таблица с последним состоянием — это снимок: график и алерты «подорожал на 12%» из неё не построить.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>SQLite.</strong> Один файл, режим WAL (<code>PRAGMA journal_mode = WAL</code>) даёт параллельных читателей и одного писателя. Этого достаточно для десятков тысяч позиций. Postgres нужен, когда появляются несколько процессов-писателей.</li>
+          <li><strong>Две сущности.</strong> <code>items</code> — стабильная карточка: источник, внешний id, URL, название. <code>snapshots</code> — история: ссылка на карточку, время, цена, наличие.</li>
+          <li><strong>Уникальные ключи.</strong> <code>(source, external_id)</code> для карточек и <code>(item_id, captured_at)</code> для снимков. Это защита от дублей при повторном прогоне и основа идемпотентности.</li>
+          <li><strong>Upsert.</strong> <code>INSERT ... ON CONFLICT ... DO UPDATE</code> (SQLite 3.24+) вместо «SELECT, потом INSERT»: между ними успевает влезть второй прогон.</li>
+          <li><strong>Разница.</strong> Оконная функция <code>LAG(price) OVER (PARTITION BY item_id ORDER BY captured_at)</code> (SQLite 3.25+) или self-join с предыдущим снимком.</li>
+          <li><strong>Индекс.</strong> <code>(item_id, captured_at DESC)</code> обязателен, иначе отчёт по 100k строк будет считаться минутами.</li>
+          <li><strong>Бэкап.</strong> <code>sqlite3 db ".backup copy.db"</code>, а не копирование файла на живой базе. Проверяйте восстановление: непроверенный бэкап — это не бэкап.</li>
+          <li><strong>Ретеншн.</strong> История растёт. Решите заранее: хранить всё, удалять старше года или агрегировать до одного снимка в день.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> «Покажи товары, где цена выросла больше чем на 10% за сутки» — один SQL-запрос по <code>snapshots</code>, без выгрузки всего в Python.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Хранить только <code>last_price</code> и потерять историю. <code>INSERT</code> без уникального ключа — при ретрае два одинаковых снимка. Двадцать потоков на запись — «database is locked». Копирование файла базы вместо <code>.backup</code>.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Price Watch» добавьте таблицу снимков и запрос «что изменилось за 7 дней». <strong>Источник:</strong> <a href="https://www.sqlite.org/docs.html">SQLite documentation</a></p>
+      </section>
+
+      <section class="topic" id="t6" data-topic="t6">
+        <div class="topic-head">
+          <span class="num">06</span>
+          <h2>Дедупликация</h2>
+          <label class="done"><input type="checkbox" data-check="t6"> пройдено</label>
+        </div>
+
+        <p class="lead">Один и тот же товар приходит с разных страниц, продавцов и регионов. Без дедупа отчёт завышает изменения и показывает «новые» позиции, которых не было.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Точный ключ.</strong> Сначала <code>source + external_id</code>. Если он есть, остальное не нужно: это самый надёжный и дешёвый способ.</li>
+          <li><strong>Нормализация.</strong> Нижний регистр, единые пробелы, <code>ё → е</code>, убрать пунктуацию, унифицировать единицы (<code>ГБ</code>/<code>GB</code>, <code>128 ГБ</code>/<code>128GB</code>). Без неё даже хеш бесполезен.</li>
+          <li><strong>Хеш.</strong> Хеш нормализованных полей ловит точные совпадения дёшево и без внешних сервисов.</li>
+          <li><strong>Нечёткое сравнение.</strong> <code>rapidfuzz</code> с <code>token_set_ratio</code>. Перед сравнением — блокировка по бренду, категории или первому слову, иначе O(n²): 100k позиций дадут 10 млрд сравнений.</li>
+          <li><strong>Семантика.</strong> Эмбеддинги названий и порог косинуса — ваш козырь. Но нужен eval-набор из 50–100 пар «тот же товар / разные товары», иначе модель склеит <code>Pro</code> и <code>Pro Max</code>.</li>
+          <li><strong>Канонизация.</strong> Заведите «главную» карточку и привязывайте к ней варианты. Так история не распадается на пять параллельных.</li>
+          <li><strong>Где дедуп.</strong> При записи, а не при формировании отчёта. Иначе история уже испорчена, и восстановить её нельзя.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> «iPhone 15 128GB Black» и «iPhone 15 128 ГБ чёрный»: хеш не совпадёт, <code>token_set_ratio</code> — совпадёт, эмбеддинги — тоже.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Дедуп по сырому названию. Порог 0,8 «на глаз» без проверки на парах. Склейка <code>Pro</code> и <code>Pro Max</code>. O(n²) на 100k позиций. Дедуп после того, как история уже записана.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Open Data Watch» дедуплицируйте точки по названию и адресу, а не по id. <strong>Источник:</strong> <a href="https://rapidfuzz.github.io/RapidFuzz/">RapidFuzz</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+
+        <details>
+          <summary>1. Что доказывает история снимков, чего не может одна таблица с ценой?</summary>
+          <p>Изменение во времени: рост, падение, исчезновение товара, аномалии. Без истории нельзя ни алертить «подорожал на 10%», ни строить график, ни объяснить клиенту, что произошло.</p>
+        </details>
+
+        <details>
+          <summary>2. Почему дедуп по названию без нормализации почти бесполезен?</summary>
+          <p>Один товар пишется по-разному: регистр, единицы, пунктуация, язык. Хеш и сравнение не совпадут, и вы получите «новую» позицию на каждом варианте.</p>
+        </details>
+
+        <details>
+          <summary>3. Зачем блокировка перед нечётким сравнением?</summary>
+          <p>Чтобы не сравнивать каждую позицию с каждой. Сравнение внутри группы по бренду или категории снижает число пар с миллиардов до разумного.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="02-browser-and-limits.html">← Блок 2. Браузер, лимиты и ретраи</a>
+      <a class="next" href="04-validation-and-scheduler.html">Блок 4. Валидация и планировщик →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 3 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

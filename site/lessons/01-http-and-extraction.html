@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 1. HTTP и извлечение данных — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 1–2: где живут данные, статусы HTTP, DevTools, DOM и селекторы, JSON и схемы, нормализация.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 1
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 1 из 8 · темы 1–2</p>
+      <h1>HTTP и извлечение данных</h1>
+      <p class="lede">Сначала выясняем, откуда страница берёт данные, потом превращаем ответ в структуру, которая переживёт редизайн. Это половина всей работы в нише.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t1">1. HTTP и DevTools: где живут данные</a></li>
+        <li><a href="#t2">2. Извлечение данных: DOM, селекторы, JSON</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t1" data-topic="t1">
+        <div class="topic-head">
+          <span class="num">01</span>
+          <h2>HTTP и DevTools: где живут данные</h2>
+          <label class="done"><input type="checkbox" data-check="t1"> пройдено</label>
+        </div>
+
+        <p class="lead">Прежде чем писать парсер, ответьте на один вопрос: данные приходят в HTML, который отдал сервер, или их отдельно запрашивает JavaScript? От этого зависит примерно 80% стоимости работы.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Запрос</strong> состоит из метода (<code>GET</code>, <code>POST</code>), URL, заголовков (<code>User-Agent</code>, <code>Accept</code>, <code>Cookie</code>, <code>Authorization</code>) и иногда тела. <strong>Ответ</strong> — это статус, заголовки и тело.</li>
+          <li><strong>Статусы.</strong> <code>200</code> — ок. <code>301/302</code> — редирект, смотрите <code>Location</code> и не уходите на чужой домен случайно. <code>304</code> — не изменилось, тело не пришло; работает вместе с <code>ETag</code> и <code>If-None-Match</code>. <code>401/403</code> — нет доступа или защита от ботов. <code>404</code> — страницы нет. <code>429</code> — слишком много запросов, смотрите <code>Retry-After</code>. <code>5xx</code> — ошибка на стороне сервера.</li>
+          <li><strong><code>Content-Type</code></strong> говорит, что в теле: <code>text/html</code>, <code>application/json</code>, <code>text/csv</code>, <code>application/xml</code>. Это первый сигнал, чем разбирать ответ.</li>
+          <li><strong>Авторизация.</strong> Сессия может жить в cookie, а может — в заголовке <code>Authorization: Bearer ...</code>. Ищите в DevTools → Application → Cookies и Local Storage. Токен из localStorage придётся подставлять вручную.</li>
+          <li><strong>Network.</strong> Откройте DevTools → Network → фильтр Fetch/XHR. Сортируйте по размеру ответа: нужные данные обычно в самом крупном JSON. Правый клик → Copy as cURL — запрос можно воспроизвести вне браузера. Но выбросьте одноразовые заголовки (<code>x-request-id</code>, CSRF-токен), иначе повтор не сработает.</li>
+          <li><strong>Как понять, что данные рисует JS.</strong> <code>Ctrl+U</code> показывает исходный HTML; если там пустая оболочка, а в Elements — заполненный DOM, значит контент дорисовал JavaScript. Часто при этом JSON уже лежит в HTML: JSON-LD (<code>application/ld+json</code>), <code>__NEXT_DATA__</code> у Next.js, <code>__NUXT__</code> у Nuxt.</li>
+          <li><strong>Пагинация</strong> бывает трёх видов: <code>page</code>, <code>offset/limit</code> и <code>cursor</code>. В JSON часто есть <code>next_cursor</code> или <code>has_more</code> — идите по нему, а не угадывайте номера страниц.</li>
+          <li><strong>Лимиты</strong> сервер сообщает заголовками: <code>Retry-After</code>, иногда <code>X-RateLimit-*</code>. Это не рекомендация, а условие, при котором вас не забанят.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> Карточка товара на маркетплейсе. В исходном HTML — только каркас и кнопки. В Network видно запрос <code>GET /api/v1/products/123/offers?limit=100&amp;offset=0</code>, ответ — JSON с ценами продавцов. Вместо Playwright и парсинга DOM вы делаете <code>httpx.get(...).json()</code> и получаете те же данные быстрее, стабильнее и с пагинацией через <code>offset</code>.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Сразу тащить Playwright, не заглянув в Network. Вторая: копировать cURL целиком, вместе с одноразовыми заголовками, и удивляться, что запрос не повторяется. Третья: игнорировать <code>429</code> и <code>Retry-After</code> и долбить сервер, пока он не начнёт отдавать <code>403</code>.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в демо «Job Radar» найдите JSON-эндпоинт hh.ru и его пагинацию. <strong>Источники:</strong> <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP">MDN HTTP</a> · <a href="https://developer.chrome.com/docs/devtools/network/reference/">DevTools Network</a></p>
+      </section>
+
+      <section class="topic" id="t2" data-topic="t2">
+        <div class="topic-head">
+          <span class="num">02</span>
+          <h2>Извлечение данных: DOM, селекторы, JSON</h2>
+          <label class="done"><input type="checkbox" data-check="t2"> пройдено</label>
+        </div>
+
+        <p class="lead">Получить из ответа нужные поля и превратить их в структуру, с которой можно считать: числа — числами, даты — датами, «нет в наличии» — отдельным состоянием.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>DOM и селекторы.</strong> HTML превращается в дерево, нужные узлы выбираются CSS-селекторами. В Python два рабочих инструмента: <code>selectolax</code> — быстрый, для больших страниц, и <code>BeautifulSoup</code> — гибкий, для грязной вёрстки.</li>
+          <li><strong>Устойчивые якоря.</strong> Цепляйтесь за <code>id</code>, <code>data-*</code>, <code>itemprop</code>, <code>aria-*</code>, JSON-LD. Избегайте длинных цепочек вида <code>div &gt; div:nth-child(3) &gt; span</code>: они ломаются от любого добавленного баннера.</li>
+          <li><strong>JSON.</strong> Стандартный модуль <code>json</code> превращает ответ в словари и списки. Отличайте отсутствие ключа от <code>null</code>: это разные состояния, и в отчёте они означают разное.</li>
+          <li><strong>Схема.</strong> <code>pydantic</code> описывает обязательные поля, <code>Optional</code> и типы. Это одновременно документация и защита: если источник поменял формат, вы узнаете об этом на входе, а не в отчёте у клиента.</li>
+          <li><strong>Деньги — <code>Decimal</code></strong>, а не <code>float</code>: <code>0.1 + 0.2</code> в float не равно <code>0.3</code>. Даты — ISO 8601. Строки нормализуются: убрать неразрывные пробелы, привести запятую к точке, отделить валюту, унифицировать единицы (<code>ГБ</code>/<code>GB</code>).</li>
+          <li><strong>Один парсер — один источник.</strong> Не пытайтесь одним селектором покрыть пять сайтов: получится «универсальный» код, который ломается на каждом. Общая часть — схема и нормализация, разная — извлечение.</li>
+          <li><strong>Кодировка.</strong> Если вместо «Цена» приходит «Ð¦ÐµÐ½Ð°», дело в charset. Иногда его нужно определять вручную по содержимому, а не доверять заголовку.</li>
+          <li><strong>Проверка полноты.</strong> Возьмите 20–30 страниц и проверьте, что поле есть на всех. На сотой карточке цена может отсутствовать — и весь прогон упадёт, если вы этого не предусмотрели.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> <code>"1 299,00 ₽"</code> → <code>Decimal("1299.00")</code>; <code>"4,8 из 5"</code> → <code>4.8</code>; отсутствие цены → <code>None</code>, а не <code>0</code> — иначе отчёт решит, что товар бесплатный, и построит неверный график.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Парсить HTML регулярками — ломается на вложенности и атрибутах. Брать первый селектор, который сработал сегодня. Хранить цену строкой и потом не мочь её сравнить. Не проверять, что поле есть на всех страницах. Не смотреть на кодировку.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в демо «Price Watch» соберите цены и названия с устойчивых якорей, а не по позиции элемента. <strong>Источники:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors">MDN: селекторы</a> · <a href="https://github.com/lexbor/selectolax">selectolax</a> · <a href="https://docs.pydantic.dev/latest/">pydantic</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+        <p>Ответьте до того, как раскрыть.</p>
+
+        <details>
+          <summary>1. Сайт отдаёт пустой HTML, но в Elements данные есть. Что смотреть первым делом?</summary>
+          <p>Вкладку Network с фильтром Fetch/XHR — искать JSON-запрос, который делает страница. Плюс проверить JSON-LD и встроенные блоки вроде <code>__NEXT_DATA__</code>. Браузер — только если ничего нет.</p>
+        </details>
+
+        <details>
+          <summary>2. Почему цену нельзя хранить как float?</summary>
+          <p>Из-за двоичного представления: <code>0.1 + 0.2</code> не равно <code>0.3</code>. Для денег нужен <code>Decimal</code>, иначе копейки «поплывут» в отчёте и сверке.</p>
+        </details>
+
+        <details>
+          <summary>3. Зачем проверять поле на 20–30 страницах, если на первой оно есть?</summary>
+          <p>Потому что вёрстка и данные неоднородны: у части карточек нет цены, наличия или рейтинга. Без проверки прогон упадёт на сотой странице или запишет <code>None</code> как факт.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="../course.html">← К содержанию курса</a>
+      <a class="next" href="02-browser-and-limits.html">Блок 2. Браузер, лимиты и ретраи →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 1 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

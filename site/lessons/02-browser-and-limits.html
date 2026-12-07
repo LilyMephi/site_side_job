@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 2. Браузер, лимиты и ретраи — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 3–4: когда нужен Playwright, сколько стоит рендеринг, как ограничить конкурентность и настроить повторы.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 2
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 2 из 8 · темы 3–4</p>
+      <h1>Браузер, лимиты и ретраи</h1>
+      <p class="lede">Когда без браузера не обойтись, сколько он стоит и как собрать много страниц, не превратившись в DDoS и не потеряв данные на первой ошибке.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t3">3. Playwright: браузер как последняя очередь</a></li>
+        <li><a href="#t4">4. Асинхронность, лимиты и ретраи</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t3" data-topic="t3">
+        <div class="topic-head">
+          <span class="num">03</span>
+          <h2>Playwright: браузер как последняя очередь</h2>
+          <label class="done"><input type="checkbox" data-check="t3"> пройдено</label>
+        </div>
+
+        <p class="lead">Playwright — настоящий браузер, который выполняет JavaScript. Он нужен, только если данные появляются после выполнения скриптов и забрать их через HTTP нельзя. Это дороже, медленнее и хрупче обычного запроса.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Иерархия.</strong> <code>browser</code> → <code>context</code> (изолированная сессия с cookies и storage) → <code>page</code> (вкладка). Контекст переиспользуется для десятков страниц — это экономит время и память.</li>
+          <li><strong>Автоожидания.</strong> Действия ждут, пока элемент станет видимым, стабильным и кликабельным — это <em>actionability</em>. Поэтому <code>sleep(5)</code> в 90% случаев не нужен: он делает код медленным и всё равно ненадёжным.</li>
+          <li><strong>Перехват сети.</strong> Можно дождаться ответа API, который страница запросила сама, и забрать готовый JSON вместо парсинга DOM. Часто это превращает «сложный React-сайт» в обычный JSON-запрос.</li>
+          <li><strong>Ресурсы.</strong> Один экземпляр Chromium — сотни мегабайт памяти. На VPS с 1–2 ГБ комфортно живут один-два параллельных контекста, остальное — очередь.</li>
+          <li><strong>Детект.</strong> Браузер легко отличить от человека по косвенным признакам (<code>navigator.webdriver</code>, отпечатки). «Headless = незаметный» — миф: антиботы не всегда, но регулярно ловят.</li>
+          <li><strong>Когда браузер не нужен:</strong> есть JSON-эндпоинт в Network; данные лежат в исходном HTML; данные в JSON-LD; нужен масштаб в тысячи страниц на слабой машине. Это большинство реальных задач.</li>
+          <li><strong>Юридическая рамка.</strong> Браузер не отменяет <code>robots.txt</code> и ToS. Если сайт запрещает автоматический доступ, техническая возможность не делает это законным.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> Лента с бесконечной прокруткой: открыть страницу, скроллить, дождаться ответа <code>/api/feed?cursor=...</code>, забрать JSON и идти по курсору. DOM не парсится вообще — код переживает редизайн.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> <code>sleep(5)</code> вместо ожидания условия — на быстрой машине работает, на VPS падает. Новый браузер на каждую страницу вместо переиспользования контекста. Забыть <code>browser.close()</code> и утечь памятью. И главное — тащить браузер туда, где в Network лежит JSON.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в демо «Price Watch» проверьте, нужен ли браузер вообще: часто хватает HTML. <strong>Источники:</strong> <a href="https://playwright.dev/python/docs/actionability">Playwright: actionability</a> · <a href="https://playwright.dev/python/docs/network">Playwright: network</a></p>
+      </section>
+
+      <section class="topic" id="t4" data-topic="t4">
+        <div class="topic-head">
+          <span class="num">04</span>
+          <h2>Асинхронность, лимиты и ретраи</h2>
+          <label class="done"><input type="checkbox" data-check="t4"> пройдено</label>
+        </div>
+
+        <p class="lead">Собрать много страниц быстро — это три решения: сколько запросов одновременно, как часто бить по серверу и что делать, когда что-то сломалось. Ошибка в любом превращает парсер либо в медленный, либо в забаненный.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Асинхронность.</strong> Event loop и корутины: пока один запрос ждёт ответа, выполняются другие. <code>asyncio.gather</code> запускает задачи параллельно, но без ограничения запустит все сразу — тысячи соединений и бан.</li>
+          <li><strong>Семафор.</strong> <code>asyncio.Semaphore(N)</code> пропускает не больше N одновременных запросов. Это ваш главный регулятор нагрузки, важнее любого <code>sleep</code>.</li>
+          <li><strong>Клиент.</strong> <code>httpx.AsyncClient</code> держит пул соединений и переиспользует их. Создавать клиент на каждый запрос — дорого. Таймауты обязательны: без них один зависший сервер повесит весь прогон.</li>
+          <li><strong>Лимиты.</strong> Есть ваш (например, 2–5 одновременных запросов на домен) и серверный — <code>429</code> плюс <code>Retry-After</code> (число секунд или дата). Оба нужно уважать.</li>
+          <li><strong>Что повторять.</strong> Только временные ошибки: <code>429</code>, <code>5xx</code>, таймауты, обрывы. <code>400/401/403/404</code> не повторяются — ответ не изменится, вы только потратите время и нервы сервера.</li>
+          <li><strong>Задержка.</strong> Экспоненциальная с джиттером: <code>sleep = random(0, min(cap, base × 2^attempt))</code>. Джиттер не даёт всем клиентам прийти одновременно после паузы. Без него вы синхронизируете собственный «залп».</li>
+          <li><strong>Идемпотентность.</strong> Повторный <code>GET</code> безопасен. Запись в базу после повтора может создать дубль, поэтому — <code>upsert</code> по естественному ключу, а не <code>INSERT</code>. <code>POST</code> без ключа идемпотентности не повторяйте.</li>
+          <li><strong>Предохранитель.</strong> Пять <code>403</code> подряд — остановиться и прислать алерт, а не долбить. Это дешевле, чем объяснять клиенту, почему его IP в блоке.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> 5 000 URL, семафор на 5. <code>429</code> с <code>Retry-After: 30</code> — пауза и повтор. <code>404</code> — пометить «страницы нет» и идти дальше. Пятый <code>403</code> подряд — стоп и алерт.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> <code>gather</code> на 10 000 задач без семафора. Ретрай на <code>404</code>. Фиксированный <code>sleep(1)</code> вместо backoff. <code>except Exception: pass</code>, из-за которого данные тихо теряются. Отсутствие таймаутов: прогон «висит», а вы думаете, что он работает. Повтор <code>POST</code> без ключа идемпотентности.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Job Radar» оберните запросы в семафор и добавьте ретраи; проверьте, что 404 не повторяется. <strong>Источники:</strong> <a href="https://docs.python.org/3/library/asyncio.html">asyncio</a> · <a href="https://www.python-httpx.org/">httpx</a> · <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS: backoff и jitter</a> · <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+
+        <details>
+          <summary>1. Сервер вернул 404. Повторять с backoff?</summary>
+          <p>Нет. 404 — не временная ошибка. Повторяем 429, 5xx, таймауты и обрывы; остальные 4xx — нет.</p>
+        </details>
+
+        <details>
+          <summary>2. Зачем в асинхронном парсере Semaphore, если gather и так работает?</summary>
+          <p>Чтобы ограничить число одновременных запросов. Без него <code>gather</code> запустит все задачи сразу: бан, перегрузка сети и памяти.</p>
+        </details>
+
+        <details>
+          <summary>3. Почему задержка перед повтором должна быть со случайной добавкой?</summary>
+          <p>Иначе все клиенты, получившие 429 одновременно, придут одновременно после паузы. Джиттер размазывает повтор во времени.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="01-http-and-extraction.html">← Блок 1. HTTP и извлечение данных</a>
+      <a class="next" href="03-storage-and-dedup.html">Блок 3. Хранение и дедупликация →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 2 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

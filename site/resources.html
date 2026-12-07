@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Источники — Парсеры и мониторинг</title>
+  <meta name="description" content="Проверенные первоисточники по HTTP, парсингу, хранению, деплою, продажам и юридическим рамкам. Плюс сообщества и пробелы.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="index.html">Главная</a></li>
+          <li><a href="course.html">Курс</a></li>
+          <li><a href="reference.html">Шпаргалка</a></li>
+          <li><a href="portfolio.html">Портфолио</a></li>
+          <li><a href="resources.html" aria-current="page">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page">
+    <h1>Источники</h1>
+    <p class="lede">Курс опирается на первоисточники: спецификации, официальную документацию, тексты законов. Всё остальное — пересказ, который может устареть.</p>
+
+    <div class="callout">
+      <p><strong>Как проверять:</strong> сначала ищите спецификацию или официальную документацию; смотрите дату публикации; проверяйте, применимо ли это к РФ (право, платежи, API). Если источник — статья без ссылок, считайте её мнением.</p>
+    </div>
+
+    <section>
+      <h2>HTTP и извлечение данных</h2>
+      <ul>
+        <li><a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110: HTTP Semantics</a> — методы, статусы, заголовки, кэширование. Для чего: любые вопросы «что означает код или заголовок».</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP">MDN: HTTP</a> — понятное объяснение протокола, cookies, CORS. Для чего: базовые понятия и примеры.</li>
+        <li><a href="https://developer.chrome.com/docs/devtools/network/reference/">Chrome DevTools: Network</a> — как читать вкладку Network, фильтры, payload, копирование как cURL. Для чего: поиск источника данных.</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors">MDN: CSS selectors</a> — справочник селекторов. Для чего: выборка элементов из DOM.</li>
+        <li><a href="https://schema.org/Product">schema.org: Product</a> — стандарт микроразметки и JSON-LD. Для чего: поиск встроенных данных о товаре.</li>
+        <li><a href="https://github.com/lexbor/selectolax">selectolax</a> — быстрый HTML-парсер для Python. Для чего: разбор больших страниц.</li>
+        <li><a href="https://www.crummy.com/software/BeautifulSoup/bs4/doc/">Beautiful Soup</a> — гибкий парсер для грязной вёрстки. Для чего: нестандартный HTML.</li>
+        <li><a href="https://docs.python.org/3/library/json.html">Python: json</a> — стандартная библиотека для JSON. Для чего: разбор API-ответов.</li>
+        <li><a href="https://docs.pydantic.dev/latest/">pydantic</a> — схемы и валидация. Для чего: проверка типов, обязательных полей, нормализация.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Сеть, конкурентность, надёжность</h2>
+      <ul>
+        <li><a href="https://www.python-httpx.org/">httpx</a> — HTTP-клиент с async и HTTP/2. Для чего: запросы, таймауты, лимиты.</li>
+        <li><a href="https://docs.python.org/3/library/asyncio.html">Python: asyncio</a> — асинхронность. Для чего: параллельные запросы с ограничением.</li>
+        <li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS: Exponential Backoff and Jitter</a> — каноническое объяснение повторов с джиттером. Для чего: настройка ретраев.</li>
+        <li><a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585: 429 Too Many Requests</a> — определение 429 и <code>Retry-After</code>. Для чего: обработка лимитов.</li>
+        <li><a href="https://docs.stripe.com/api/idempotent_requests">Stripe: Idempotent requests</a> — практика идемпотентности через ключ. Для чего: защита от дублей при повторах.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Браузер, хранение, деплой</h2>
+      <ul>
+        <li><a href="https://playwright.dev/python/docs/actionability">Playwright: actionability</a> — как работают автоожидания. Для чего: не писать <code>sleep</code> там, где он не нужен.</li>
+        <li><a href="https://playwright.dev/python/docs/network">Playwright: network</a> — перехват ответов. Для чего: забирать JSON вместо парсинга DOM.</li>
+        <li><a href="https://www.sqlite.org/docs.html">SQLite documentation</a> — SQL, ограничения, WAL. Для чего: хранение истории и upsert.</li>
+        <li><a href="https://apscheduler.readthedocs.io/">APScheduler</a> — планировщик в процессе Python. Для чего: расписания и блокировки.</li>
+        <li><a href="https://man7.org/linux/man-pages/man5/crontab.5.html">crontab(5)</a> — формат cron. Для чего: системное расписание.</li>
+        <li><a href="https://docs.docker.com/compose/">Docker Compose</a> — описание стека. Для чего: воспроизводимый запуск.</li>
+        <li><a href="https://caddyserver.com/docs/">Caddy</a> — reverse proxy и автоматический TLS. Для чего: HTTPS и домен.</li>
+        <li><a href="https://core.telegram.org/bots/api">Telegram Bot API</a> — первоисточник по ботам и лимитам. Для чего: доставка дайджестов.</li>
+        <li><a href="https://openpyxl.readthedocs.io/">openpyxl</a> — XLSX из Python. Для чего: отчёты клиенту.</li>
+        <li><a href="https://rapidfuzz.github.io/RapidFuzz/">RapidFuzz</a> — нечёткое сравнение строк. Для чего: дедупликация названий.</li>
+        <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE: Monitoring</a> — как думать про алерты и симптомы. Для чего: не утонуть в уведомлениях.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Юридика и налоги</h2>
+      <ul>
+        <li><a href="https://www.zakonrf.info/zakon-o-personalnyh-dannyh/">152-ФЗ «О персональных данных»</a> — текст закона. Для чего: проверить, не собираете ли вы ПДн.</li>
+        <li><a href="https://www.zakonrf.info/gk/1334/">ГК РФ, ст. 1334</a> — исключительное право изготовителя базы данных. Для чего: понять границы перепродажи данных.</li>
+        <li><a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309: Robots Exclusion Protocol</a> — стандарт <code>robots.txt</code>. Для чего: понимать, что это конвенция, а не закон.</li>
+        <li><a href="https://www.nalog.gov.ru/">ФНС России</a> — официальные правила НПД. Для чего: ставки, лимит, чеки. Проверяйте актуальную редакцию.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Сообщества</h2>
+      <p>Пользователь предпочитает работать тихо, поэтому участие только для чтения — без публичных постов и выступлений.</p>
+      <ul>
+        <li><a href="https://www.reddit.com/r/webscraping/">r/webscraping</a> — типичные проблемы и антипаттерны. Для чего: поиск по симптомам, а не «как заработать».</li>
+        <li><a href="https://stackoverflow.com/">Stack Overflow</a> — конкретные ошибки библиотек. Для чего: точный текст исключения плюс версия.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Пробелы</h2>
+      <p>Нет качественного первоисточника по российской практике применения ToS и праву баз данных в частных случаях. В курсе по этой теме — только осторожные формулировки; для реального проекта нужна консультация юриста.</p>
+    </section>
+
+    <p class="next-link"><a href="course.html">Вернуться к курсу →</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Ссылки ведут на внешние сайты. Проверяйте дату и применимость к вашей ситуации.</p>
+      <p><a href="index.html">На главную</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

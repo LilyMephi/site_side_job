@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Шпаргалка — Парсеры и мониторинг</title>
+  <meta name="description" content="Коды HTTP, сниппеты httpx, pydantic, SQLite, Docker Compose, Caddy, Telegram, чек-листы приёмки, скрипты продаж и глоссарий.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="index.html">Главная</a></li>
+          <li><a href="course.html">Курс</a></li>
+          <li><a href="reference.html" aria-current="page">Шпаргалка</a></li>
+          <li><a href="portfolio.html">Портфолио</a></li>
+          <li><a href="resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page">
+    <h1>Шпаргалка</h1>
+    <p class="lede">То, что нужно под рукой: коды, сниппеты, чек-листы и скрипты. Всё проверяемо и без магии.</p>
+
+    <p>
+      <a href="#http">HTTP</a> ·
+      <a href="#snippets">Код</a> ·
+      <a href="#checklists">Чек-листы</a> ·
+      <a href="#scripts">Скрипты</a> ·
+      <a href="#glossary">Глоссарий</a>
+    </p>
+
+    <section id="http">
+      <h2>Коды HTTP, которые важны</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Код</th><th scope="col">Что значит</th><th scope="col">Что делать парсеру</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>200</td><td>OK</td><td>Разбирать ответ</td></tr>
+            <tr><td>301 / 302</td><td>Редирект</td><td>Идти по <code>Location</code>, следить за доменом</td></tr>
+            <tr><td>304</td><td>Not Modified</td><td>Данные не изменились, тело не пришло</td></tr>
+            <tr><td>401</td><td>Unauthorized</td><td>Нет или протух токен — не ретраить</td></tr>
+            <tr><td>403</td><td>Forbidden</td><td>Нет прав или защита от ботов — не ретраить пачкой</td></tr>
+            <tr><td>404</td><td>Not Found</td><td>Пометить «нет страницы» и идти дальше</td></tr>
+            <tr><td>429</td><td>Too Many Requests</td><td>Пауза по <code>Retry-After</code>, затем повтор</td></tr>
+            <tr><td>500 / 502 / 503 / 504</td><td>Ошибка сервера</td><td>Повтор с backoff, ограниченное число раз</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="source">Основа: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a>.</p>
+    </section>
+
+    <section id="snippets">
+      <h2>Сниппеты</h2>
+
+      <h3>1. Асинхронный запрос с семафором и ретраями</h3>
+      <pre><code>import asyncio
+import random
+import httpx
+
+RETRY = {429, 500, 502, 503, 504}
+
+
+async def fetch(client, url, sem):
+    async with sem:
+        for attempt in range(5):
+            try:
+                r = await client.get(url, timeout=20)
+            except (httpx.TimeoutException, httpx.TransportError):
+                delay = min(60, 0.5 * 2 ** attempt) * random.random()
+                await asyncio.sleep(delay)
+                continue
+
+            if r.status_code in (401, 403, 404):
+                return None
+
+            if r.status_code in RETRY:
+                ra = r.headers.get("Retry-After")
+                if ra and ra.isdigit():
+                    delay = float(ra)
+                else:
+                    delay = min(60, 0.5 * 2 ** attempt) * random.random()
+                await asyncio.sleep(delay)
+                continue
+
+            r.raise_for_status()
+            return r
+
+        return None
+
+
+async def main(urls):
+    sem = asyncio.Semaphore(5)
+    async with httpx.AsyncClient(
+        headers={"User-Agent": "monitor/1.0 (contact@example.com)"}
+    ) as client:
+        return await asyncio.gather(*(fetch(client, u, sem) for u in urls))</code></pre>
+
+      <h3>2. Схема записи</h3>
+      <pre><code>from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+
+class Offer(BaseModel):
+    source: str
+    external_id: str
+    price: Decimal = Field(gt=0)
+    currency: str = Field(pattern=r"^(RUB|USD|EUR)$")
+    in_stock: bool
+    captured_at: datetime</code></pre>
+
+      <h3>3. SQLite: карточки, снимки, upsert</h3>
+      <pre><code>PRAGMA journal_mode = WAL;
+
+CREATE TABLE items (
+  id INTEGER PRIMARY KEY,
+  source TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  UNIQUE (source, external_id)
+);
+
+CREATE TABLE snapshots (
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  captured_at TEXT NOT NULL,
+  price NUMERIC NOT NULL,
+  in_stock INTEGER NOT NULL,
+  UNIQUE (item_id, captured_at)
+);
+
+INSERT INTO snapshots (item_id, captured_at, price, in_stock)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (item_id, captured_at)
+DO UPDATE SET
+  price = excluded.price,
+  in_stock = excluded.in_stock;</code></pre>
+
+      <h3>4. Что изменилось: LAG</h3>
+      <pre><code>SELECT
+  item_id,
+  captured_at,
+  price,
+  LAG(price) OVER (
+    PARTITION BY item_id
+    ORDER BY captured_at
+  ) AS prev_price
+FROM snapshots
+ORDER BY item_id, captured_at;</code></pre>
+
+      <h3>5. Docker Compose</h3>
+      <pre><code>services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3</code></pre>
+
+      <h3>6. Caddy: HTTPS сам</h3>
+      <pre><code>example.com {
+    reverse_proxy app:8080
+}</code></pre>
+
+      <h3>7. Структурный лог прогона</h3>
+      <pre><code>import json
+import logging
+
+log = logging.getLogger("monitor")
+
+
+def log_run(run_id, source, rows, duplicates, duration_ms):
+    log.info(json.dumps({
+        "run_id": run_id,
+        "source": source,
+        "rows": rows,
+        "duplicates": duplicates,
+        "duration_ms": duration_ms,
+    }, ensure_ascii=False))</code></pre>
+
+      <h3>8. Отправка дайджеста</h3>
+      <pre><code>async def send(client, token, chat_id, text):
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    r = await client.post(url, json={
+        "chat_id": chat_id,
+        "text": text[:4096],
+        "disable_web_page_preview": True,
+    })
+    r.raise_for_status()</code></pre>
+      <p class="source">Лимит 4096 символов — из <a href="https://core.telegram.org/bots/api">Bot API</a>. Длинные отчёты отправляйте файлом.</p>
+    </section>
+
+    <section id="checklists">
+      <h2>Чек-листы</h2>
+
+      <h3>Перед стартом</h3>
+      <ul class="checklist">
+        <li>Выбраны две вертикали и один ICP.</li>
+        <li>Ядро работает на двух источниках.</li>
+        <li>Есть демо-видео и скриншот дайджеста.</li>
+        <li>Есть три SKU и прайс.</li>
+        <li>Есть шаблон скоупа и чек-лист приёмки.</li>
+        <li>Зарегистрирован НПД.</li>
+        <li>Собрана таблица на 30 лидов.</li>
+      </ul>
+
+      <h3>Перед сдачей</h3>
+      <ul class="checklist">
+        <li>10 случайных строк сверены с источником вручную.</li>
+        <li>Дублей 0, пустых ключевых полей 0.</li>
+        <li>Алерт приходит, лог прогонов есть.</li>
+        <li>История изменений доступна.</li>
+        <li>README и инструкция переданы.</li>
+        <li>Чек-лист приёмки отправлен клиенту.</li>
+      </ul>
+
+      <h3 id="acceptance">Приёмка</h3>
+      <ul class="checklist">
+        <li>Источники и поля перечислены.</li>
+        <li>Частота обновления зафиксирована.</li>
+        <li>Формат: Telegram-дайджест плюс CSV/XLSX.</li>
+        <li>Критерии: строки, дубли, пустые, история.</li>
+        <li>Что не входит: капча, закрытые разделы, 24/7, гарантия доступности.</li>
+        <li>Срок приёмки — 3 рабочих дня.</li>
+        <li>Поддержка: 2 часа правок в месяц, реакция 24–48 часов.</li>
+      </ul>
+    </section>
+
+    <section id="scripts">
+      <h2>Скрипты</h2>
+
+      <h3>Первое сообщение</h3>
+      <blockquote>
+        Здравствуйте. Вижу, у вас N товаров и цены меняются часто. Обычно в такой ситуации менеджер проверяет конкурентов вручную и всё равно опаздывает. Настрою сбор с 3 источников и дайджест в Telegram раз в день: что изменилось, где вы стали дороже. Пилот на 2 недели — 5 000 ₽. Если не подходит — просто не продлеваем. Работаю по тексту, созвоны не нужны.
+      </blockquote>
+
+      <h3>Возражения</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Возражение</th><th scope="col">Ответ</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>«Дорого»</td><td>«Пилот 5 тыс. — это два-три часа вашего менеджера. Если данные не нужны, вы просто не продлеваете».</td></tr>
+            <tr><td>«У нас есть сервис»</td><td>«Он показывает рынок, но не ваши источники и не ваши пороги. Я делаю под ваш список».</td></tr>
+            <tr><td>«Это законно?»</td><td>«Только открытые данные, без капчи и закрытых разделов, персональные данные не собираю. Доступность источника вне моего контроля — это в договоре».</td></tr>
+            <tr><td>«А если сломается?»</td><td>«Алерт приходит мне раньше, чем вам. Реакция 24–48 часов, починка селекторов входит в ретейнер».</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Два касания, потом стоп. Навязчивость убивает репутацию быстрее отказа.</p>
+    </section>
+
+    <section id="glossary">
+      <h2>Глоссарий</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Термин</th><th scope="col">Значение</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>DOM</td><td>Дерево элементов страницы, которое строит браузер.</td></tr>
+            <tr><td>Селектор</td><td>Правило выбора элементов: <code>.price</code>, <code>[data-id]</code>.</td></tr>
+            <tr><td>XHR / Fetch</td><td>Запросы, которые страница делает из JavaScript.</td></tr>
+            <tr><td>Идемпотентность</td><td>Повтор операции не меняет результат: повторный прогон не плодит дубли.</td></tr>
+            <tr><td>Upsert</td><td>Вставка или обновление по уникальному ключу.</td></tr>
+            <tr><td>WAL</td><td>Режим SQLite: параллельные читатели и один писатель.</td></tr>
+            <tr><td>Rate limit</td><td>Ограничение частоты запросов на стороне сервера.</td></tr>
+            <tr><td>Backoff</td><td>Увеличение паузы между повторами.</td></tr>
+            <tr><td>Jitter</td><td>Случайная добавка к паузе, чтобы клиенты не били одновременно.</td></tr>
+            <tr><td>Снапшот</td><td>Снимок состояния на момент времени.</td></tr>
+            <tr><td>Дедупликация</td><td>Удаление повторов одной сущности.</td></tr>
+            <tr><td>Blocking</td><td>Группировка перед нечётким сравнением, чтобы не сравнивать всё со всем.</td></tr>
+            <tr><td>ICP</td><td>Идеальный профиль клиента: кто, с какой болью и с какими деньгами.</td></tr>
+            <tr><td>Скоуп</td><td>Согласованный объём работ: что входит и что не входит.</td></tr>
+            <tr><td>SLA</td><td>Соглашение о времени реакции и объёме поддержки.</td></tr>
+            <tr><td>НПД</td><td>Налог на профессиональный доход: 4% с физлиц, 6% с юрлиц.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="next-link"><a href="portfolio.html">Дальше: пять демо-проектов →</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Шпаргалка к курсу. Перед применением сверяйтесь с первоисточниками.</p>
+      <p><a href="resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

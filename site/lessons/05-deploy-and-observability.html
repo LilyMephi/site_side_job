@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 5. Развёртывание и наблюдаемость — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 9–10: Docker Compose, VPS, HTTPS, бэкапы, структурные логи, healthcheck и алерты.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 5
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 5 из 8 · темы 9–10</p>
+      <h1>Развёртывание и наблюдаемость</h1>
+      <p class="lede">«Поставил и работает» на чужом сервере — и так, чтобы о сбое вы узнали раньше клиента.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t9">9. Docker, VPS, HTTPS, бэкапы</a></li>
+        <li><a href="#t10">10. Логи, healthcheck, алерты</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t9" data-topic="t9">
+        <div class="topic-head">
+          <span class="num">09</span>
+          <h2>Развёртывание: Docker, VPS, HTTPS, бэкапы</h2>
+          <label class="done"><input type="checkbox" data-check="t9"> пройдено</label>
+        </div>
+
+        <p class="lead">«Поставил и работает» на чужом сервере, без вашего участия и без «а у меня локально работало».</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Dockerfile.</strong> База <code>python:3.12-slim</code>, non-root пользователь, фиксированные версии пакетов, <code>pip install --no-cache-dir</code>.</li>
+          <li><strong>Compose.</strong> Сервис, volume для базы, <code>restart: unless-stopped</code>, <code>healthcheck</code>, <code>env_file</code>. Один <code>docker compose up -d</code> — и всё поднялось.</li>
+          <li><strong>Секреты.</strong> В <code>.env</code>, которого нет в git; в репозитории — <code>.env.example</code>. Токены не попадают в образ и в историю.</li>
+          <li><strong>HTTPS.</strong> Caddy сам получает и продлевает сертификат, конфиг в три строки. Не нужно вручную возиться с certbot и cron.</li>
+          <li><strong>Firewall.</strong> Открыты только 22/80/443, SSH по ключам, вход по паролю выключен. База не торчит наружу.</li>
+          <li><strong>Бэкап.</strong> Cron и <code>sqlite3 .backup</code>, с ротацией и <strong>проверкой восстановления</strong>. Бэкап, который ни разу не восстанавливали, — это надежда, а не бэкап.</li>
+          <li><strong>Обновления.</strong> Пиннинг версий и осознанный апдейт. <code>latest</code> означает «однажды утром всё сломается само».</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> На чистом VPS: <code>git clone</code>, <code>cp .env.example .env</code>, <code>docker compose up -d</code>. Через минуту сервис доступен по HTTPS, база в volume, бэкап уходит в 03:00.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Секреты в образе или в git. Порт базы наружу. Контейнер под root. Нет бэкапа. Тег <code>latest</code> без пиннинга. Уверенность, что «локально работает» равно «на VPS заработает».</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Ops Hardening» соберите compose с healthcheck и volume. <strong>Источники:</strong> <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://caddyserver.com/docs/">Caddy</a></p>
+      </section>
+
+      <section class="topic" id="t10" data-topic="t10">
+        <div class="topic-head">
+          <span class="num">10</span>
+          <h2>Наблюдаемость: логи, healthcheck, алерты</h2>
+          <label class="done"><input type="checkbox" data-check="t10"> пройдено</label>
+        </div>
+
+        <p class="lead">Узнавать о проблеме раньше клиента и не утонуть в собственных алертах.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Структурные логи.</strong> JSON с полями <code>run_id</code>, источник, количество строк, длительность, ошибка. Так их можно фильтровать, а не читать глазами.</li>
+          <li><strong>Уровни.</strong> <code>info</code> для прогонов, <code>warning</code> для аномалий, <code>error</code> для падений. Всё в <code>error</code> — то же самое, что ничего.</li>
+          <li><strong>Healthcheck.</strong> Два вида: <em>liveness</em> (процесс жив) и <em>readiness</em> (база доступна, последний успешный прогон свежий). Второй важнее: контейнер может быть «жив», но ничего не собирать неделю.</li>
+          <li><strong>Алерты по симптомам.</strong> 0 строк; ошибок больше N; нет успешного прогона дольше двух интервалов; доля пустых выше 20%; пять <code>403</code> подряд.</li>
+          <li><strong>Анти-спам.</strong> Cooldown и дедупликация алертов, иначе через неделю вы перестанете их читать. Лучше меньше, но точных.</li>
+          <li><strong>Кому.</strong> Алерты — вам; клиенту — только то, что касается его (например, «источник временно недоступен»).</li>
+          <li><strong>История прогонов.</strong> Храните последние 100–1000 прогонов: это дешевле, чем гадать, «когда это началось».</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> Источник отдал <code>403</code> — через пять минут вам приходит сообщение, а не через день от клиента.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Healthcheck, который всегда отвечает <code>200</code>. Алерт на каждую ошибку. Логи без структуры. Метрики без порогов. Алерты в чат клиента.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Ops Hardening» добавьте алерт «0 строк» и readiness-проверку свежести прогона. <strong>Источник:</strong> <a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE: monitoring</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+
+        <details>
+          <summary>1. Чем readiness отличается от liveness?</summary>
+          <p>Liveness — процесс жив. Readiness — сервис готов работать: база доступна, последний прогон свежий. Контейнер может быть жив, но бесполезен.</p>
+        </details>
+
+        <details>
+          <summary>2. Почему алерт на каждую ошибку — плохо?</summary>
+          <p>Вы перестанете их читать. Нужны пороги, cooldown и дедупликация: алерт должен означать «нужно действие», а не «что-то произошло».</p>
+        </details>
+
+        <details>
+          <summary>3. Зачем проверять восстановление бэкапа?</summary>
+          <p>Потому что файл может быть битым, неполным или от другой версии схемы. Пока вы не восстановили его, вы не знаете, что бэкап работает.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="04-validation-and-scheduler.html">← Блок 4. Валидация и планировщик</a>
+      <a class="next" href="06-reports-and-handover.html">Блок 6. Отчёты и передача →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 5 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

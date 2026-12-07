@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 4. Валидация и планировщик — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 7–8: схемы, инварианты, проверки прогона, отчёт о качестве, cron, блокировки и идемпотентность.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 4
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 4 из 8 · темы 7–8</p>
+      <h1>Валидация и планировщик</h1>
+      <p class="lede">Как понять, что данные сходятся, и как запускать сбор по расписанию без наложений и дублей.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t7">7. Валидация данных вместо тестов</a></li>
+        <li><a href="#t8">8. Планировщик и идемпотентные прогоны</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t7" data-topic="t7">
+        <div class="topic-head">
+          <span class="num">07</span>
+          <h2>Валидация данных вместо тестов</h2>
+          <label class="done"><input type="checkbox" data-check="t7"> пройдено</label>
+        </div>
+
+        <p class="lead">Клиенту не важно «покрытие 80%». Ему важно, что данные сходятся и что пустой отчёт не уйдёт молча. Валидация — это проверки на входе, в процессе и на выходе.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Схема.</strong> <code>pydantic</code> описывает типы, обязательные поля, <code>Optional</code> и ограничения: цена больше нуля, валюта из списка, дата не в будущем.</li>
+          <li><strong>Инварианты.</strong> Скидка не больше цены, остаток не отрицательный, сумма позиций сходится с итогом. Это проверки смысла, а не типа.</li>
+          <li><strong>Проверки прогона.</strong> Строк больше нуля; доля пустых ключевых полей ниже 5%; дублей ноль; изменение цены больше 50% за день помечается как аномалия.</li>
+          <li><strong>Сверка.</strong> 10 случайных строк вручную сравниваются с источником. Это ловит ошибки селекторов, которые схема пропускает.</li>
+          <li><strong>Отчёт о качестве.</strong> <code>строк 1240, дублей 3, пустых 0, аномалий 2</code> — в лог и в алерт. Клиент видит не только данные, но и уверенность в них.</li>
+          <li><strong>Дрейф.</strong> Сравнивайте медиану, долю <code>None</code> и распределение цен между прогонами. Резкое изменение — сигнал, что источник поменялся.</li>
+          <li><strong>Блокировка отправки.</strong> Если проверки не прошли, отчёт не уходит клиенту. Лучше задержать на час, чем прислать пустой файл.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> После релиза пришло 0 строк. Валидация не даёт отправить клиенту пустой дайджест, а шлёт вам алерт: «источник вернул 0, вероятно, изменилась вёрстка».</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> <code>except Exception: pass</code> — данные тихо теряются. Проверять только типы и не проверять бизнес-смысл. Считать «0 строк» нормой. Писать <code>None</code> вместо ошибки. Валидировать после отправки.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Job Radar» добавьте проверку «0 вакансий за прогон» и алерт. <strong>Источник:</strong> <a href="https://docs.pydantic.dev/latest/">pydantic</a></p>
+      </section>
+
+      <section class="topic" id="t8" data-topic="t8">
+        <div class="topic-head">
+          <span class="num">08</span>
+          <h2>Планировщик и идемпотентные прогоны</h2>
+          <label class="done"><input type="checkbox" data-check="t8"> пройдено</label>
+        </div>
+
+        <p class="lead">Запуск по расписанию не должен накладываться сам на себя и плодить дубли после падения.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>Варианты.</strong> Системный <code>cron</code>, <code>systemd timers</code> или APScheduler внутри процесса.</li>
+          <li><strong>Один процесс.</strong> Внутрипроцессный планировщик годится, только если процесс один: при нескольких воркерах каждый запустит свой прогон.</li>
+          <li><strong>Блокировка.</strong> <code>flock</code> на файл, advisory lock в БД или Redis. Второй прогон видит замок и выходит, а не работает параллельно.</li>
+          <li><strong>Идемпотентность.</strong> Уникальные ключи, <code>upsert</code>, <code>run_id</code> и «прогон за дату», а не «прогон сейчас».</li>
+          <li><strong>Таймзона.</strong> Задаётся явно (<code>Europe/Moscow</code>), а не берётся из настроек сервера. Иначе переход на летнее время или чужой сервер сдвинут отчёт.</li>
+          <li><strong>Пропущенный запуск.</strong> Для мониторинга обычно догоняется один раз — последний, а не все подряд. Иначе после недели простоя вы устроите залп.</li>
+          <li><strong>Логи прогона.</strong> <code>run_id</code>, старт, конец, количество строк, ошибка. Без этого нельзя понять, что было в 03:00.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> Прогон каждые 15 минут, предыдущий ещё идёт — новый не стартует. Контейнер упал и перезапустился — дублей в базе нет, потому что запись идёт через <code>upsert</code>.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> <code>while True: sleep(3600)</code> без обработки исключений. Запуск каждую минуту при длительности пять. Cron без таймзоны. APScheduler в нескольких воркерах. Отсутствие блокировки.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Price Watch» настройте прогон раз в час и убедитесь, что повтор не создаёт дублей. <strong>Источники:</strong> <a href="https://apscheduler.readthedocs.io/">APScheduler</a> · <a href="https://man7.org/linux/man-pages/man5/crontab.5.html">crontab(5)</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+
+        <details>
+          <summary>1. Чем инвариант отличается от проверки типа?</summary>
+          <p>Тип говорит, что значение — число. Инвариант — что это число имеет смысл: цена больше нуля, скидка не больше цены, сумма сходится.</p>
+        </details>
+
+        <details>
+          <summary>2. Почему нельзя запускать APScheduler в нескольких воркерах?</summary>
+          <p>Каждый воркер запустит свой прогон: получите параллельные сборы, дубли и лишнюю нагрузку на источник. Нужен внешний планировщик или блокировка.</p>
+        </details>
+
+        <details>
+          <summary>3. Что делать, если прогон пропущен на сутки?</summary>
+          <p>Для мониторинга — догнать последний срез, а не все пропущенные: иначе устроите залп запросов и получите пачку устаревших отчётов.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="03-storage-and-dedup.html">← Блок 3. Хранение и дедупликация</a>
+      <a class="next" href="05-deploy-and-observability.html">Блок 5. Развёртывание и наблюдаемость →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 4 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

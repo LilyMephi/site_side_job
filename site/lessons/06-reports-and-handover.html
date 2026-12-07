@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Блок 6. Отчёты и передача — Парсеры и мониторинг</title>
+  <meta name="description" content="Темы 11–12: дайджест, XLSX, Telegram, идемпотентная доставка, README, конфиг, runbook и границы SLA.">
+  <meta name="theme-color" content="#fbfaf6">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">ПМ</span>
+        <span class="brand-text">Парсеры и мониторинг<small>учебный курс</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <ul>
+          <li><a href="../index.html">Главная</a></li>
+          <li><a href="../course.html" aria-current="page">Курс</a></li>
+          <li><a href="../reference.html">Шпаргалка</a></li>
+          <li><a href="../portfolio.html">Портфолио</a></li>
+          <li><a href="../resources.html">Источники</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell page lesson">
+    <nav class="crumbs" aria-label="Хлебные крошки">
+      <a href="../course.html">Курс</a> / Блок 6
+    </nav>
+
+    <header class="lesson-head">
+      <p class="eyebrow">Блок 6 из 8 · темы 11–12</p>
+      <h1>Отчёты и передача</h1>
+      <p class="lede">Как показать ценность в удобном виде и как сделать так, чтобы клиент не зависел от вас в мелочах.</p>
+      <div class="progress" role="group" aria-label="Прогресс курса" data-progress-total="16">
+        <div class="bar" aria-hidden="true"><div class="bar-fill" data-progress-fill></div></div>
+        <span data-progress-text aria-live="polite">0 из 16</span>
+      </div>
+    </header>
+
+    <nav class="local-toc" aria-label="Оглавление раздела">
+      <p class="toc-title">В этом разделе</p>
+      <ol>
+        <li><a href="#t11">11. Отчёты и доставка</a></li>
+        <li><a href="#t12">12. Передача и поддержка</a></li>
+        <li><a href="#check">Проверка себя</a></li>
+      </ol>
+    </nav>
+
+    <article>
+      <section class="topic" id="t11" data-topic="t11">
+        <div class="topic-head">
+          <span class="num">11</span>
+          <h2>Отчёты и доставка</h2>
+          <label class="done"><input type="checkbox" data-check="t11"> пройдено</label>
+        </div>
+
+        <p class="lead">Ценность видна только в удобном виде. «500 строк CSV» — это сырьё, а не продукт.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>CSV.</strong> UTF-8 с BOM, иначе Excel покажет кракозябры. Разделитель — тот, который ожидает клиент; в РФ часто точка с запятой.</li>
+          <li><strong>XLSX.</strong> <code>openpyxl</code> или <code>pandas</code>: несколько листов, шапка, числовые форматы. Файл должен открываться без предупреждений.</li>
+          <li><strong>Telegram.</strong> <code>sendMessage</code> — до 4096 символов; длинное — файлом через <code>sendDocument</code>. Для дайджеста этого хватает, для массовой рассылки — нет.</li>
+          <li><strong>Структура дайджеста.</strong> «Что изменилось» → топ-5 → ссылка на полный файл → дата. Формат «было → стало» читается лучше таблицы.</li>
+          <li><strong>Идемпотентность доставки.</strong> Ключ по <code>run_id</code> или дате, чтобы ретрай не отправил сообщение дважды.</li>
+          <li><strong>Расписание.</strong> Одно и то же время в таймзоне клиента. Не в три часа ночи и не «когда прогон закончится».</li>
+          <li><strong>Ссылки.</strong> Если отчёт живёт в таблице — дайте ссылку с доступом; не заставляйте искать файл в переписке.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> «3 товара подорожали, 1 исчез, 2 новых. Полный список — в файле за 07.12».</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> Присылать сырые данные без выводов. Превышать лимит длины. Файл без даты в имени. Дубли при повторе. Отправка в три часа ночи.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Job Radar» сделайте дайджест с топ-5 и полным XLSX. <strong>Источники:</strong> <a href="https://core.telegram.org/bots/api">Telegram Bot API</a> · <a href="https://openpyxl.readthedocs.io/">openpyxl</a></p>
+      </section>
+
+      <section class="topic" id="t12" data-topic="t12">
+        <div class="topic-head">
+          <span class="num">12</span>
+          <h2>Передача и поддержка</h2>
+          <label class="done"><input type="checkbox" data-check="t12"> пройдено</label>
+        </div>
+
+        <p class="lead">Клиент не должен зависеть от вас в мелочах, а вы не должны поддерживать проект вечно.</p>
+
+        <h3>Как это работает</h3>
+        <ul>
+          <li><strong>README.</strong> Что делает, как запустить, где конфиг, как добавить источник, что делать при сбое.</li>
+          <li><strong>Конфиг.</strong> <code>config.yaml</code> со списком источников и полей — клиент меняет сам, не трогая код.</li>
+          <li><strong>Секреты.</strong> <code>.env.example</code> в репозитории, реальные ключи — у клиента. Вы не единственный держатель доступов.</li>
+          <li><strong>Runbook.</strong> Одна страница: <code>403</code>, <code>429</code>, 0 строк, упал контейнер — что проверить и что сделать.</li>
+          <li><strong>SLA.</strong> Реакция 24–48 часов, 2 часа правок в месяц, новые источники — платно. Это граница, а не «мы всегда на связи».</li>
+          <li><strong>Передача.</strong> Доступы, бэкап, схема БД, инструкция восстановления. Клиент должен уметь пережить ваш отпуск.</li>
+          <li><strong>Версионирование.</strong> Git-теги и changelog: через полгода вы не вспомните, что меняли.</li>
+        </ul>
+
+        <div class="example">
+          <p><strong>Пример.</strong> Клиент добавляет URL в <code>config.yaml</code>, перезапускает контейнер — и всё работает без вас.</p>
+        </div>
+
+        <div class="mistake">
+          <p><strong>Частая ошибка.</strong> «Настроил и пропал» без документации. Ключи только у вас. Поддержка «в любое время». Бесплатные доработки. Нет инструкции восстановления.</p>
+        </div>
+
+        <p class="source"><strong>Практика:</strong> в «Ops Hardening» напишите runbook и передайте конфиг клиенту. <strong>Источник:</strong> <a href="https://12factor.net/config">12factor: config</a></p>
+      </section>
+
+      <section class="quiz" id="check">
+        <h2>Проверка себя</h2>
+
+        <details>
+          <summary>1. Почему CSV для Excel нужен с BOM?</summary>
+          <p>Без BOM Excel может определить кодировку неверно и показать кракозябры. BOM — дешёвая страховка для русского текста.</p>
+        </details>
+
+        <details>
+          <summary>2. Зачем ключ идемпотентности при отправке дайджеста?</summary>
+          <p>Чтобы ретрай после таймаута не отправил клиенту второе такое же сообщение. Ключ по <code>run_id</code> или дате решает это.</p>
+        </details>
+
+        <details>
+          <summary>3. Что должно быть в runbook?</summary>
+          <p>Короткие шаги для типовых сбоев: 403, 429, 0 строк, упавший контейнер. Что проверить, что перезапустить, когда писать вам.</p>
+        </details>
+      </section>
+    </article>
+
+    <nav class="lesson-nav" aria-label="Навигация по блокам">
+      <a href="05-deploy-and-observability.html">← Блок 5. Развёртывание и наблюдаемость</a>
+      <a class="next" href="07-offer-and-leads.html">Блок 7. Оффер и лиды →</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>Блок 6 из 8. Проверяйте первоисточники перед применением.</p>
+      <p><a href="../resources.html">Источники</a></p>
+    </div>
+  </footer>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
