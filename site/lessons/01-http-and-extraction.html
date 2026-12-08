@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 1. HTTP и извлечение данных — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 1–2: где живут данные, статусы HTTP, DevTools, DOM и селекторы, JSON и схемы, нормализация.">
@@ -67,6 +68,7 @@
         <ul>
           <li><strong>Запрос</strong> состоит из метода (<code>GET</code>, <code>POST</code>), URL, заголовков (<code>User-Agent</code>, <code>Accept</code>, <code>Cookie</code>, <code>Authorization</code>) и иногда тела. <strong>Ответ</strong> — это статус, заголовки и тело.</li>
           <li><strong>Статусы.</strong> <code>200</code> — ок. <code>301/302</code> — редирект, смотрите <code>Location</code> и не уходите на чужой домен случайно. <code>304</code> — не изменилось, тело не пришло; работает вместе с <code>ETag</code> и <code>If-None-Match</code>. <code>401/403</code> — нет доступа или защита от ботов. <code>404</code> — страницы нет. <code>429</code> — слишком много запросов, смотрите <code>Retry-After</code>. <code>5xx</code> — ошибка на стороне сервера.</li>
+          <li><strong>Повторы.</strong> <code>408</code> и <code>429</code> повторяемы; <code>403</code> — нет с теми же данными; <code>404</code> — не автоматически; <code>501</code> и <code>505</code> — нет. <code>POST</code> без ключа идемпотентности не повторяйте. <code>Retry-After</code> бывает числом секунд или HTTP-датой.</li>
           <li><strong><code>Content-Type</code></strong> говорит, что в теле: <code>text/html</code>, <code>application/json</code>, <code>text/csv</code>, <code>application/xml</code>. Это первый сигнал, чем разбирать ответ.</li>
           <li><strong>Авторизация.</strong> Сессия может жить в cookie, а может — в заголовке <code>Authorization: Bearer ...</code>. Ищите в DevTools → Application → Cookies и Local Storage. Токен из localStorage придётся подставлять вручную.</li>
           <li><strong>Network.</strong> Откройте DevTools → Network → фильтр Fetch/XHR. Сортируйте по размеру ответа: нужные данные обычно в самом крупном JSON. Правый клик → Copy as cURL — запрос можно воспроизвести вне браузера. Но выбросьте одноразовые заголовки (<code>x-request-id</code>, CSRF-токен), иначе повтор не сработает.</li>
@@ -115,7 +117,7 @@
           <p><strong>Частая ошибка.</strong> Парсить HTML регулярками — ломается на вложенности и атрибутах. Брать первый селектор, который сработал сегодня. Хранить цену строкой и потом не мочь её сравнить. Не проверять, что поле есть на всех страницах. Не смотреть на кодировку.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в демо «Price Watch» соберите цены и названия с устойчивых якорей, а не по позиции элемента. <strong>Источники:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors">MDN: селекторы</a> · <a href="https://github.com/lexbor/selectolax">selectolax</a> · <a href="https://docs.pydantic.dev/latest/">pydantic</a></p>
+        <p class="source"><strong>Практика:</strong> в демо «Price Watch» соберите цены и названия с устойчивых якорей, а не по позиции элемента. <strong>Источники:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors">MDN: селекторы</a> · <a href="https://github.com/rushter/selectolax">selectolax</a> · <a href="https://docs.pydantic.dev/latest/">pydantic</a></p>
       </section>
 
       <section class="quiz" id="check">

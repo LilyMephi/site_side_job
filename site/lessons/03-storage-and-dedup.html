@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 3. Хранение и дедупликация — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 5–6: SQLite, снимки, история изменений, upsert, LAG, точный и нечёткий дедуп.">
@@ -65,13 +66,13 @@
 
         <h3>Как это работает</h3>
         <ul>
-          <li><strong>SQLite.</strong> Один файл, режим WAL (<code>PRAGMA journal_mode = WAL</code>) даёт параллельных читателей и одного писателя. Этого достаточно для десятков тысяч позиций. Postgres нужен, когда появляются несколько процессов-писателей.</li>
+          <li><strong>SQLite.</strong> Один файл, режим WAL (<code>PRAGMA journal_mode = WAL</code>) даёт параллельных читателей и одного писателя. Этого достаточно для десятков тысяч позиций. Postgres нужен, когда появляются несколько процессов-писателей. Для WAL берите версию <strong>3.51.3+</strong>: в более ранних документация фиксирует редкий WAL-reset bug. Бэкпорты исправления есть в 3.44.6 и 3.50.7. И не ставьте базу на сетевую ФС — WAL там не поддерживается.</li>
           <li><strong>Две сущности.</strong> <code>items</code> — стабильная карточка: источник, внешний id, URL, название. <code>snapshots</code> — история: ссылка на карточку, время, цена, наличие.</li>
           <li><strong>Уникальные ключи.</strong> <code>(source, external_id)</code> для карточек и <code>(item_id, captured_at)</code> для снимков. Это защита от дублей при повторном прогоне и основа идемпотентности.</li>
-          <li><strong>Upsert.</strong> <code>INSERT ... ON CONFLICT ... DO UPDATE</code> (SQLite 3.24+) вместо «SELECT, потом INSERT»: между ними успевает влезть второй прогон.</li>
+          <li><strong>Upsert.</strong> <code>INSERT ... ON CONFLICT ... DO UPDATE</code> (SQLite 3.24+) вместо «SELECT, потом INSERT»: между ними успевает влезть второй прогон. Несколько <code>ON CONFLICT</code> или <code>DO UPDATE</code> без target требуют 3.35+.</li>
           <li><strong>Разница.</strong> Оконная функция <code>LAG(price) OVER (PARTITION BY item_id ORDER BY captured_at)</code> (SQLite 3.25+) или self-join с предыдущим снимком.</li>
           <li><strong>Индекс.</strong> <code>(item_id, captured_at DESC)</code> обязателен, иначе отчёт по 100k строк будет считаться минутами.</li>
-          <li><strong>Бэкап.</strong> <code>sqlite3 db ".backup copy.db"</code>, а не копирование файла на живой базе. Проверяйте восстановление: непроверенный бэкап — это не бэкап.</li>
+          <li><strong>Бэкап.</strong> <code>sqlite3 db ".backup copy.db"</code> или <code>VACUUM INTO</code>, а не копирование файла на живой базе. Проверяйте восстановление: непроверенный бэкап — это не бэкап.</li>
           <li><strong>Ретеншн.</strong> История растёт. Решите заранее: хранить всё, удалять старше года или агрегировать до одного снимка в день.</li>
         </ul>
 
@@ -83,7 +84,7 @@
           <p><strong>Частая ошибка.</strong> Хранить только <code>last_price</code> и потерять историю. <code>INSERT</code> без уникального ключа — при ретрае два одинаковых снимка. Двадцать потоков на запись — «database is locked». Копирование файла базы вместо <code>.backup</code>.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в «Price Watch» добавьте таблицу снимков и запрос «что изменилось за 7 дней». <strong>Источник:</strong> <a href="https://www.sqlite.org/docs.html">SQLite documentation</a></p>
+        <p class="source"><strong>Практика:</strong> в «Price Watch» добавьте таблицу снимков и запрос «что изменилось за 7 дней». <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://www.sqlite.org/docs.html">SQLite documentation</a> · <a href="https://www.sqlite.org/lang_upsert.html">UPSERT</a> · <a href="https://www.sqlite.org/windowfunctions.html">window functions</a> · <a href="https://www.sqlite.org/wal.html">WAL</a> · <a href="https://www.sqlite.org/backup.html">backup</a></p>
       </section>
 
       <section class="topic" id="t6" data-topic="t6">
@@ -101,7 +102,7 @@
           <li><strong>Нормализация.</strong> Нижний регистр, единые пробелы, <code>ё → е</code>, убрать пунктуацию, унифицировать единицы (<code>ГБ</code>/<code>GB</code>, <code>128 ГБ</code>/<code>128GB</code>). Без неё даже хеш бесполезен.</li>
           <li><strong>Хеш.</strong> Хеш нормализованных полей ловит точные совпадения дёшево и без внешних сервисов.</li>
           <li><strong>Нечёткое сравнение.</strong> <code>rapidfuzz</code> с <code>token_set_ratio</code>. Перед сравнением — блокировка по бренду, категории или первому слову, иначе O(n²): 100k позиций дадут 10 млрд сравнений.</li>
-          <li><strong>Семантика.</strong> Эмбеддинги названий и порог косинуса — ваш козырь. Но нужен eval-набор из 50–100 пар «тот же товар / разные товары», иначе модель склеит <code>Pro</code> и <code>Pro Max</code>.</li>
+          <li><strong>Семантика (опционально, вне базового трека).</strong> Эмбеддинги названий и порог косинуса — сильный приём, но это уже ML-слой: нужен eval-набор из 50–100 пар «тот же товар / разные товары», иначе модель склеит <code>Pro</code> и <code>Pro Max</code>. В основной курс не входит.</li>
           <li><strong>Канонизация.</strong> Заведите «главную» карточку и привязывайте к ней варианты. Так история не распадается на пять параллельных.</li>
           <li><strong>Где дедуп.</strong> При записи, а не при формировании отчёта. Иначе история уже испорчена, и восстановить её нельзя.</li>
         </ul>

@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Источники — Парсеры и мониторинг</title>
   <meta name="description" content="Проверенные первоисточники по HTTP, парсингу, хранению, деплою, продажам и юридическим рамкам. Плюс сообщества и пробелы.">
@@ -32,6 +33,7 @@
   <main id="main" class="shell page">
     <h1>Источники</h1>
     <p class="lede">Курс опирается на первоисточники: спецификации, официальную документацию, тексты законов. Всё остальное — пересказ, который может устареть.</p>
+    <p><strong>Проверено:</strong> 08.12.2026. Если не указано иное, ссылка ведёт на официальный источник; справочники помечены как вторичные.</p>
 
     <div class="callout">
       <p><strong>Как проверять:</strong> сначала ищите спецификацию или официальную документацию; смотрите дату публикации; проверяйте, применимо ли это к РФ (право, платежи, API). Если источник — статья без ссылок, считайте её мнением.</p>
@@ -45,7 +47,7 @@
         <li><a href="https://developer.chrome.com/docs/devtools/network/reference/">Chrome DevTools: Network</a> — как читать вкладку Network, фильтры, payload, копирование как cURL. Для чего: поиск источника данных.</li>
         <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_selectors">MDN: CSS selectors</a> — справочник селекторов. Для чего: выборка элементов из DOM.</li>
         <li><a href="https://schema.org/Product">schema.org: Product</a> — стандарт микроразметки и JSON-LD. Для чего: поиск встроенных данных о товаре.</li>
-        <li><a href="https://github.com/lexbor/selectolax">selectolax</a> — быстрый HTML-парсер для Python. Для чего: разбор больших страниц.</li>
+        <li><a href="https://github.com/rushter/selectolax">selectolax</a> — быстрый HTML-парсер для Python. Для чего: разбор больших страниц.</li>
         <li><a href="https://www.crummy.com/software/BeautifulSoup/bs4/doc/">Beautiful Soup</a> — гибкий парсер для грязной вёрстки. Для чего: нестандартный HTML.</li>
         <li><a href="https://docs.python.org/3/library/json.html">Python: json</a> — стандартная библиотека для JSON. Для чего: разбор API-ответов.</li>
         <li><a href="https://docs.pydantic.dev/latest/">pydantic</a> — схемы и валидация. Для чего: проверка типов, обязательных полей, нормализация.</li>
@@ -83,10 +85,12 @@
     <section>
       <h2>Юридика и налоги</h2>
       <ul>
-        <li><a href="https://www.zakonrf.info/zakon-o-personalnyh-dannyh/">152-ФЗ «О персональных данных»</a> — текст закона. Для чего: проверить, не собираете ли вы ПДн.</li>
-        <li><a href="https://www.zakonrf.info/gk/1334/">ГК РФ, ст. 1334</a> — исключительное право изготовителя базы данных. Для чего: понять границы перепродажи данных.</li>
-        <li><a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309: Robots Exclusion Protocol</a> — стандарт <code>robots.txt</code>. Для чего: понимать, что это конвенция, а не закон.</li>
-        <li><a href="https://www.nalog.gov.ru/">ФНС России</a> — официальные правила НПД. Для чего: ставки, лимит, чеки. Проверяйте актуальную редакцию.</li>
+        <li><a href="https://www.zakonrf.info/zakon-o-personalnyh-dannyh/">152-ФЗ «О персональных данных»</a> — текст закона, справочник. Официальное опубликование — на <a href="http://publication.pravo.gov.ru/">pravo.gov.ru</a>. Для чего: проверить, не собираете ли вы ПДн.</li>
+        <li><a href="https://www.zakonrf.info/koap/13.11/">КоАП ст. 13.11</a> — штрафы за ПДн и примечание об ИП. Справочник; сверяйте с официальным текстом.</li>
+        <li><a href="https://www.zakonrf.info/gk/1334/">ГК ст. 1334</a> — право изготовителя базы данных и презумпция 10 000 элементов.</li>
+        <li><a href="https://www.zakonrf.info/gk/1296/">ГК ст. 1296</a> — кому принадлежат права на заказной результат.</li>
+        <li><a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309: Robots Exclusion Protocol</a> — стандарт <code>robots.txt</code> (Standards Track), но не закон и не авторизация доступа.</li>
+        <li><a href="https://npd.nalog.ru/">ФНС: НПД</a> — официальные правила НПД. Для чего: ставки, лимит, чеки. Проверяйте актуальную редакцию.</li>
       </ul>
     </section>
 
@@ -96,6 +100,22 @@
       <ul>
         <li><a href="https://www.reddit.com/r/webscraping/">r/webscraping</a> — типичные проблемы и антипаттерны. Для чего: поиск по симптомам, а не «как заработать».</li>
         <li><a href="https://stackoverflow.com/">Stack Overflow</a> — конкретные ошибки библиотек. Для чего: точный текст исключения плюс версия.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Источники данных, ToS и рынок</h2>
+      <ul>
+        <li><a href="https://hh.ru/terms">hh.ru: пользовательское соглашение</a> — п. 6.1.38 запрещает парсинг сайта; API — только через приложение и для найма.</li>
+        <li><a href="https://books.toscrape.com/">books.toscrape.com</a> — учебный полигон: 1000 позиций, 50 страниц по 20.</li>
+        <li><a href="https://toscrape.com/">toscrape.com</a> — описание полигона: «desperately wants to be scraped».</li>
+        <li><a href="https://operations.osmfoundation.org/policies/api/">OSMF: API policy</a> — политика editing API; Overpass она не покрывает.</li>
+        <li><a href="https://wiki.openstreetmap.org/wiki/Overpass_API">OSM wiki: Overpass API</a> — инстансы и ограничения; публичный <code>overpass-api.de</code> — community only.</li>
+        <li><a href="https://www.cbr.ru/scripts/XML_daily.asp">ЦБ РФ: XML_daily</a> — курсы валют, <code>windows-1251</code>, десятичная запятая.</li>
+        <li><a href="https://cdn.cloud.ru/docs/legal/tariffs/evolution/future-version/foundation-models.pdf">cloud.ru: тарифы GigaChat</a> — цены за 1 млн токенов, версия 261127.</li>
+        <li><a href="https://developers.sber.ru/docs/ru/gigachat/tariffs/legal-tariffs">Сбер: тарифы GigaChat</a> — статус legacy-API и старые тарифы.</li>
+        <li><a href="https://www.fl.ru/projects/category/programmirovanie/parsing-dannyih/">FL.ru: «Парсинг данных»</a> — датированный снимок заказов и отзывов. <code>[факт площадки]</code></li>
+        <li><a href="https://kwork.ru/projects?keyword=%D0%BF%D0%B0%D1%80%D1%81%D0%B8%D0%BD%D0%B3">Kwork: заказы по парсингу</a> — цены заказчиков. <code>[факт площадки]</code></li>
       </ul>
     </section>
 

@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 5. Развёртывание и наблюдаемость — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 9–10: Docker Compose, VPS, HTTPS, бэкапы, структурные логи, healthcheck и алерты.">
@@ -66,11 +67,11 @@
         <h3>Как это работает</h3>
         <ul>
           <li><strong>Dockerfile.</strong> База <code>python:3.12-slim</code>, non-root пользователь, фиксированные версии пакетов, <code>pip install --no-cache-dir</code>.</li>
-          <li><strong>Compose.</strong> Сервис, volume для базы, <code>restart: unless-stopped</code>, <code>healthcheck</code>, <code>env_file</code>. Один <code>docker compose up -d</code> — и всё поднялось.</li>
+          <li><strong>Compose.</strong> Сервис, volume для базы, <code>restart: unless-stopped</code>, <code>healthcheck</code>, <code>env_file</code>. Один <code>docker compose up -d</code> — и всё поднялось. Важно: <code>healthcheck</code> только помечает статус и годится как гейт для <code>depends_on: condition: service_healthy</code>; перезапускает контейнер <code>restart</code>-политика, и только при его завершении. «Живой, но отвечает 500» сам не перезапустится.</li>
           <li><strong>Секреты.</strong> В <code>.env</code>, которого нет в git; в репозитории — <code>.env.example</code>. Токены не попадают в образ и в историю.</li>
-          <li><strong>HTTPS.</strong> Caddy сам получает и продлевает сертификат, конфиг в три строки. Не нужно вручную возиться с certbot и cron.</li>
+          <li><strong>HTTPS.</strong> Caddy сам получает и продлевает сертификат, но не безусловно: A/AAAA должны указывать на сервер, порты 80/443 открыты, каталог данных записываемый и постоянный. Не нужно вручную возиться с certbot и cron.</li>
           <li><strong>Firewall.</strong> Открыты только 22/80/443, SSH по ключам, вход по паролю выключен. База не торчит наружу.</li>
-          <li><strong>Бэкап.</strong> Cron и <code>sqlite3 .backup</code>, с ротацией и <strong>проверкой восстановления</strong>. Бэкап, который ни разу не восстанавливали, — это надежда, а не бэкап.</li>
+          <li><strong>Бэкап.</strong> Cron и <code>sqlite3 .backup</code> или <code>VACUUM INTO</code>, с ротацией и <strong>проверкой восстановления</strong>. Бэкап, который ни разу не восстанавливали, — это надежда, а не бэкап. Базу в WAL не ставьте на сетевую ФС: SQLite этого не поддерживает.</li>
           <li><strong>Обновления.</strong> Пиннинг версий и осознанный апдейт. <code>latest</code> означает «однажды утром всё сломается само».</li>
         </ul>
 
@@ -82,7 +83,7 @@
           <p><strong>Частая ошибка.</strong> Секреты в образе или в git. Порт базы наружу. Контейнер под root. Нет бэкапа. Тег <code>latest</code> без пиннинга. Уверенность, что «локально работает» равно «на VPS заработает».</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в «Ops Hardening» соберите compose с healthcheck и volume. <strong>Источники:</strong> <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://caddyserver.com/docs/">Caddy</a></p>
+        <p class="source"><strong>Практика:</strong> в «Ops Hardening» соберите compose с healthcheck и volume; отдельно проверьте, что <code>healthcheck</code> не перезапускает контейнер, а <code>restart</code> срабатывает только при завершении. <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://docs.docker.com/reference/compose-file/workload-spec/">Compose: healthcheck</a> · <a href="https://docs.docker.com/reference/compose-file/services/">Compose: restart</a> · <a href="https://caddyserver.com/docs/automatic-https">Caddy: automatic HTTPS</a></p>
       </section>
 
       <section class="topic" id="t10" data-topic="t10">

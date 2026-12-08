@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Шпаргалка — Парсеры и мониторинг</title>
   <meta name="description" content="Коды HTTP, сниппеты httpx, pydantic, SQLite, Docker Compose, Caddy, Telegram, чек-листы приёмки, скрипты продаж и глоссарий.">
@@ -53,14 +54,18 @@
             <tr><td>301 / 302</td><td>Редирект</td><td>Идти по <code>Location</code>, следить за доменом</td></tr>
             <tr><td>304</td><td>Not Modified</td><td>Данные не изменились, тело не пришло</td></tr>
             <tr><td>401</td><td>Unauthorized</td><td>Нет или протух токен — не ретраить</td></tr>
-            <tr><td>403</td><td>Forbidden</td><td>Нет прав или защита от ботов — не ретраить пачкой</td></tr>
-            <tr><td>404</td><td>Not Found</td><td>Пометить «нет страницы» и идти дальше</td></tr>
-            <tr><td>429</td><td>Too Many Requests</td><td>Пауза по <code>Retry-After</code>, затем повтор</td></tr>
-            <tr><td>500 / 502 / 503 / 504</td><td>Ошибка сервера</td><td>Повтор с backoff, ограниченное число раз</td></tr>
+            <tr><td>403</td><td>Forbidden</td><td>Нет прав или защита от ботов — не ретраить с теми же данными</td></tr>
+            <tr><td>404</td><td>Not Found</td><td>Пометить «нет страницы»; не обязательно постоянный, но автоматически не повторять</td></tr>
+            <tr><td>408</td><td>Request Timeout</td><td>Повторить, если запрос ещё в пути</td></tr>
+            <tr><td>409</td><td>Conflict</td><td>Разобрать состояние; автоматически не повторять</td></tr>
+            <tr><td>429</td><td>Too Many Requests</td><td>Пауза по <code>Retry-After</code> (секунды или HTTP-дата), затем повтор</td></tr>
+            <tr><td>500 / 502 / 504</td><td>Ошибка сервера</td><td>Повтор с backoff, ограниченное число раз; это эвристика</td></tr>
+            <tr><td>503</td><td>Service Unavailable</td><td>Повтор; если есть <code>Retry-After</code> — ждать по нему</td></tr>
+            <tr><td>501 / 505</td><td>Не реализовано / версия</td><td>Не повторять: ответ не изменится</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="source">Основа: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a>.</p>
+      <p class="source"><strong>Проверено:</strong> 08.12.2026. Основа: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a>.</p>
     </section>
 
     <section id="snippets">
@@ -69,9 +74,13 @@
       <h3>1. Асинхронный запрос с семафором и ретраями</h3>
       <pre><code>import asyncio
 import random
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
 import httpx
 
-RETRY = {429, 500, 502, 503, 504}
+# 501/505 не повторяем; 403 — не с теми же данными; 404 — не обязательно постоянный.
+RETRY = {408, 429, 500, 502, 503, 504}
 
 
 async def fetch(client, url, sem):
@@ -89,9 +98,19 @@ async def fetch(client, url, sem):
 
             if r.status_code in RETRY:
                 ra = r.headers.get("Retry-After")
-                if ra and ra.isdigit():
-                    delay = float(ra)
-                else:
+                delay = None
+                if ra:
+                    if ra.isdigit():
+                        delay = float(ra)
+                    else:
+                        try:
+                            dt = parsedate_to_datetime(ra)
+                            if dt.tzinfo is None:
+                                dt = dt.replace(tzinfo=timezone.utc)
+                            delay = max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
+                        except (TypeError, ValueError):
+                            delay = None
+                if delay is None:
                     delay = min(60, 0.5 * 2 ** attempt) * random.random()
                 await asyncio.sleep(delay)
                 continue
@@ -108,6 +127,7 @@ async def main(urls):
         headers={"User-Agent": "monitor/1.0 (contact@example.com)"}
     ) as client:
         return await asyncio.gather(*(fetch(client, u, sem) for u in urls))</code></pre>
+      <p class="source"><strong>Проверено:</strong> 08.12.2026. <code>Retry-After</code> — секунды или HTTP-дата: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>; <code>429</code> — <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a>.</p>
 
       <h3>2. Схема записи</h3>
       <pre><code>from datetime import datetime
@@ -163,6 +183,8 @@ DO UPDATE SET
 FROM snapshots
 ORDER BY item_id, captured_at;</code></pre>
 
+      <p class="source"><strong>Версии SQLite:</strong> upsert с target — 3.24.0; несколько <code>ON CONFLICT</code> или <code>DO UPDATE</code> без target — 3.35.0; <code>LAG</code> — 3.25.0. Для WAL берите 3.51.3+.</p>
+
       <h3>5. Docker Compose</h3>
       <pre><code>services:
   app:
@@ -177,7 +199,9 @@ ORDER BY item_id, captured_at;</code></pre>
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
       interval: 30s
       timeout: 5s
-      retries: 3</code></pre>
+      retries: 3
+      start_period: 20s</code></pre>
+      <p class="source"><strong>Важно:</strong> <code>healthcheck</code> только помечает статус и работает как гейт для <code>depends_on: condition: service_healthy</code>. Перезапускает контейнер <code>restart</code>, и только при его завершении. Контейнер, который жив, но отвечает <code>500</code>, сам не перезапустится.</p>
 
       <h3>6. Caddy: HTTPS сам</h3>
       <pre><code>example.com {
@@ -202,14 +226,22 @@ def log_run(run_id, source, rows, duplicates, duration_ms):
 
       <h3>8. Отправка дайджеста</h3>
       <pre><code>async def send(client, token, chat_id, text):
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    r = await client.post(url, json={
-        "chat_id": chat_id,
-        "text": text[:4096],
-        "disable_web_page_preview": True,
-    })
+    base = f"https://api.telegram.org/bot{token}"
+    if len(text) > 4096:
+        # Длинный отчёт — файлом, а не молчаливой обрезкой.
+        r = await client.post(
+            f"{base}/sendDocument",
+            data={"chat_id": chat_id},
+            files={"document": ("digest-2026-12-08.txt", text.encode("utf-8"))},
+        )
+    else:
+        r = await client.post(f"{base}/sendMessage", json={
+            "chat_id": chat_id,
+            "text": text,
+            "link_preview_options": {"is_disabled": True},
+        })
     r.raise_for_status()</code></pre>
-      <p class="source">Лимит 4096 символов — из <a href="https://core.telegram.org/bots/api">Bot API</a>. Длинные отчёты отправляйте файлом.</p>
+      <p class="source"><strong>Проверено:</strong> 08.12.2026. Лимиты — из <a href="https://core.telegram.org/bots/api">Bot API</a>: 4096 символов после entities, 50 МБ на файл, 20 МБ на скачивание, <code>retry_after</code> при флуд-контроле: при <code>429</code> ждите <code>parameters.retry_after</code> секунд.</p>
     </section>
 
     <section id="checklists">

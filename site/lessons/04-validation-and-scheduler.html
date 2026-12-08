@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 4. Валидация и планировщик — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 7–8: схемы, инварианты, проверки прогона, отчёт о качестве, cron, блокировки и идемпотентность.">
@@ -97,11 +98,11 @@
         <h3>Как это работает</h3>
         <ul>
           <li><strong>Варианты.</strong> Системный <code>cron</code>, <code>systemd timers</code> или APScheduler внутри процесса.</li>
-          <li><strong>Один процесс.</strong> Внутрипроцессный планировщик годится, только если процесс один: при нескольких воркерах каждый запустит свой прогон.</li>
-          <li><strong>Блокировка.</strong> <code>flock</code> на файл, advisory lock в БД или Redis. Второй прогон видит замок и выходит, а не работает параллельно.</li>
+          <li><strong>Один процесс.</strong> Внутрипроцессный планировщик годится, только если процесс один: при нескольких воркерах каждый запустит свой прогон. Общий job store между процессами APScheduler не поддерживает — будут дубли и пропуски.</li>
+          <li><strong>Блокировка.</strong> <code>flock</code> на файл, advisory lock в БД или Redis. Второй прогон видит замок и выходит, а не работает параллельно. Помните: <code>flock</code> — совещательная блокировка, её надо соблюдать во всех точках входа.</li>
           <li><strong>Идемпотентность.</strong> Уникальные ключи, <code>upsert</code>, <code>run_id</code> и «прогон за дату», а не «прогон сейчас».</li>
-          <li><strong>Таймзона.</strong> Задаётся явно (<code>Europe/Moscow</code>), а не берётся из настроек сервера. Иначе переход на летнее время или чужой сервер сдвинут отчёт.</li>
-          <li><strong>Пропущенный запуск.</strong> Для мониторинга обычно догоняется один раз — последний, а не все подряд. Иначе после недели простоя вы устроите залп.</li>
+          <li><strong>Таймзона.</strong> Задаётся явно (<code>CRON_TZ</code> или <code>Europe/Moscow</code>), а не берётся из настроек сервера. У cron есть отдельный риск перехода на летнее время: несуществующие моменты не выполнятся вообще, а повторяющиеся — дважды.</li>
+          <li><strong>Пропущенный запуск.</strong> У APScheduler умолчания: <code>coalesce=True</code>, <code>misfire_grace_time=1</code> секунда, <code>max_instances=1</code>. Простой дольше секунды — запуск <em>отбрасывается</em>, а не догоняется. Чтобы догнать ровно один раз, увеличьте окно <code>misfire_grace_time</code>. Залп — это <code>coalesce=False</code> при большом окне, а не умолчание.</li>
           <li><strong>Логи прогона.</strong> <code>run_id</code>, старт, конец, количество строк, ошибка. Без этого нельзя понять, что было в 03:00.</li>
         </ul>
 
@@ -110,10 +111,10 @@
         </div>
 
         <div class="mistake">
-          <p><strong>Частая ошибка.</strong> <code>while True: sleep(3600)</code> без обработки исключений. Запуск каждую минуту при длительности пять. Cron без таймзоны. APScheduler в нескольких воркерах. Отсутствие блокировки.</p>
+          <p><strong>Частая ошибка.</strong> <code>while True: sleep(3600)</code> без обработки исключений. Запуск каждую минуту при длительности пять. Cron без таймзоны. APScheduler в нескольких воркерах. Отсутствие блокировки. Окно <code>misfire_grace_time</code> меньше простоя: отчёт молча не придёт.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в «Price Watch» настройте прогон раз в час и убедитесь, что повтор не создаёт дублей. <strong>Источники:</strong> <a href="https://apscheduler.readthedocs.io/">APScheduler</a> · <a href="https://man7.org/linux/man-pages/man5/crontab.5.html">crontab(5)</a></p>
+        <p class="source"><strong>Практика:</strong> в «Price Watch» настройте прогон раз в час и убедитесь, что повтор не создаёт дублей. <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://apscheduler.readthedocs.io/">APScheduler</a> · <a href="https://man7.org/linux/man-pages/man5/crontab.5.html">crontab(5)</a> · <a href="https://man7.org/linux/man-pages/man2/flock.2.html">flock(2)</a></p>
       </section>
 
       <section class="quiz" id="check">

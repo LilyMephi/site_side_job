@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 2. Браузер, лимиты и ретраи — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 3–4: когда нужен Playwright, сколько стоит рендеринг, как ограничить конкурентность и настроить повторы.">
@@ -66,10 +67,10 @@
         <h3>Как это работает</h3>
         <ul>
           <li><strong>Иерархия.</strong> <code>browser</code> → <code>context</code> (изолированная сессия с cookies и storage) → <code>page</code> (вкладка). Контекст переиспользуется для десятков страниц — это экономит время и память.</li>
-          <li><strong>Автоожидания.</strong> Действия ждут, пока элемент станет видимым, стабильным и кликабельным — это <em>actionability</em>. Поэтому <code>sleep(5)</code> в 90% случаев не нужен: он делает код медленным и всё равно ненадёжным.</li>
-          <li><strong>Перехват сети.</strong> Можно дождаться ответа API, который страница запросила сама, и забрать готовый JSON вместо парсинга DOM. Часто это превращает «сложный React-сайт» в обычный JSON-запрос.</li>
-          <li><strong>Ресурсы.</strong> Один экземпляр Chromium — сотни мегабайт памяти. На VPS с 1–2 ГБ комфортно живут один-два параллельных контекста, остальное — очередь.</li>
-          <li><strong>Детект.</strong> Браузер легко отличить от человека по косвенным признакам (<code>navigator.webdriver</code>, отпечатки). «Headless = незаметный» — миф: антиботы не всегда, но регулярно ловят.</li>
+          <li><strong>Автоожидания.</strong> Действия ждут, пока элемент станет видимым, стабильным и кликабельным — это <em>actionability</em>. Документация прямо запрещает фиксированные паузы в проде: «Never wait for timeout in production». <code>sleep(5)</code> делает код медленным и всё равно ненадёжным.</li>
+          <li><strong>Перехват сети.</strong> Можно дождаться ответа API, который страница запросила сама, и забрать готовый JSON вместо парсинга DOM. В Python это <code>page.expect_response("**/api/...")</code> и затем <code>response.json()</code>. Метода <code>wait_for_response</code> в Python нет — не придумывайте его по якорю документации.</li>
+          <li><strong>Ресурсы.</strong> Официальной цифры про оперативную память Chromium нет. На холостой странице замер дал ~170–190 МБ PSS (доля процесса с учётом разделяемых страниц); RSS суммирует их целиком и завышает итог. На реальных сайтах будет больше. На VPS с 1–2 ГБ замеряйте сами. Контексты дешевле браузера, но не бесплатны.</li>
+          <li><strong>Детект.</strong> В Chrome <code>navigator.webdriver</code> истинно при <code>--headless</code>, <code>--enable-automation</code> или <code>--remote-debugging-port=0</code>. Поэтому «headless = незаметный» неверно как минимум для этого признака. Насколько эффективен детект в целом — официально не документировано; не утверждайте долю и «регулярность».</li>
           <li><strong>Когда браузер не нужен:</strong> есть JSON-эндпоинт в Network; данные лежат в исходном HTML; данные в JSON-LD; нужен масштаб в тысячи страниц на слабой машине. Это большинство реальных задач.</li>
           <li><strong>Юридическая рамка.</strong> Браузер не отменяет <code>robots.txt</code> и ToS. Если сайт запрещает автоматический доступ, техническая возможность не делает это законным.</li>
         </ul>
@@ -82,7 +83,7 @@
           <p><strong>Частая ошибка.</strong> <code>sleep(5)</code> вместо ожидания условия — на быстрой машине работает, на VPS падает. Новый браузер на каждую страницу вместо переиспользования контекста. Забыть <code>browser.close()</code> и утечь памятью. И главное — тащить браузер туда, где в Network лежит JSON.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в демо «Price Watch» проверьте, нужен ли браузер вообще: часто хватает HTML. <strong>Источники:</strong> <a href="https://playwright.dev/python/docs/actionability">Playwright: actionability</a> · <a href="https://playwright.dev/python/docs/network">Playwright: network</a></p>
+        <p class="source"><strong>Практика:</strong> в демо «Price Watch» проверьте, нужен ли браузер вообще: часто хватает HTML. <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://playwright.dev/python/docs/actionability">Playwright: actionability</a> · <a href="https://playwright.dev/python/docs/network">Playwright: network</a> · <a href="https://playwright.dev/python/docs/api/class-page#page-wait-for-response">Playwright: expect_response</a></p>
       </section>
 
       <section class="topic" id="t4" data-topic="t4">
@@ -100,7 +101,7 @@
           <li><strong>Семафор.</strong> <code>asyncio.Semaphore(N)</code> пропускает не больше N одновременных запросов. Это ваш главный регулятор нагрузки, важнее любого <code>sleep</code>.</li>
           <li><strong>Клиент.</strong> <code>httpx.AsyncClient</code> держит пул соединений и переиспользует их. Создавать клиент на каждый запрос — дорого. Таймауты обязательны: без них один зависший сервер повесит весь прогон.</li>
           <li><strong>Лимиты.</strong> Есть ваш (например, 2–5 одновременных запросов на домен) и серверный — <code>429</code> плюс <code>Retry-After</code> (число секунд или дата). Оба нужно уважать.</li>
-          <li><strong>Что повторять.</strong> Только временные ошибки: <code>429</code>, <code>5xx</code>, таймауты, обрывы. <code>400/401/403/404</code> не повторяются — ответ не изменится, вы только потратите время и нервы сервера.</li>
+          <li><strong>Что повторять.</strong> Повторяем по коду и идемпотентности метода, а не «весь 4xx/5xx». <code>408</code> — да, если запрос ещё в пути; <code>429</code> — да, после паузы; <code>403</code> — нет с теми же данными; <code>404</code> — не обязательно постоянный; <code>501/505</code> — нет; <code>500/502/504</code> — эвристика. <code>GET/PUT/DELETE</code> повторять можно, <code>POST</code> — только с ключом идемпотентности.</li>
           <li><strong>Задержка.</strong> Экспоненциальная с джиттером: <code>sleep = random(0, min(cap, base × 2^attempt))</code>. Джиттер не даёт всем клиентам прийти одновременно после паузы. Без него вы синхронизируете собственный «залп».</li>
           <li><strong>Идемпотентность.</strong> Повторный <code>GET</code> безопасен. Запись в базу после повтора может создать дубль, поэтому — <code>upsert</code> по естественному ключу, а не <code>INSERT</code>. <code>POST</code> без ключа идемпотентности не повторяйте.</li>
           <li><strong>Предохранитель.</strong> Пять <code>403</code> подряд — остановиться и прислать алерт, а не долбить. Это дешевле, чем объяснять клиенту, почему его IP в блоке.</li>
@@ -114,7 +115,7 @@
           <p><strong>Частая ошибка.</strong> <code>gather</code> на 10 000 задач без семафора. Ретрай на <code>404</code>. Фиксированный <code>sleep(1)</code> вместо backoff. <code>except Exception: pass</code>, из-за которого данные тихо теряются. Отсутствие таймаутов: прогон «висит», а вы думаете, что он работает. Повтор <code>POST</code> без ключа идемпотентности.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в «Job Radar» оберните запросы в семафор и добавьте ретраи; проверьте, что 404 не повторяется. <strong>Источники:</strong> <a href="https://docs.python.org/3/library/asyncio.html">asyncio</a> · <a href="https://www.python-httpx.org/">httpx</a> · <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS: backoff и jitter</a> · <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a></p>
+        <p class="source"><strong>Практика:</strong> в демо «Price Watch» оберните запросы в семафор и добавьте ретраи; проверьте, что <code>408</code> и <code>429</code> повторяются, а <code>403</code> и <code>404</code> — нет. <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://docs.python.org/3/library/asyncio.html">asyncio</a> · <a href="https://www.python-httpx.org/">httpx</a> · <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a> · <a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585</a> · <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS: backoff и jitter</a></p>
       </section>
 
       <section class="quiz" id="check">

@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Блок 6. Отчёты и передача — Парсеры и мониторинг</title>
   <meta name="description" content="Темы 11–12: дайджест, XLSX, Telegram, идемпотентная доставка, README, конфиг, runbook и границы SLA.">
@@ -67,7 +68,7 @@
         <ul>
           <li><strong>CSV.</strong> UTF-8 с BOM, иначе Excel покажет кракозябры. Разделитель — тот, который ожидает клиент; в РФ часто точка с запятой.</li>
           <li><strong>XLSX.</strong> <code>openpyxl</code> или <code>pandas</code>: несколько листов, шапка, числовые форматы. Файл должен открываться без предупреждений.</li>
-          <li><strong>Telegram.</strong> <code>sendMessage</code> — до 4096 символов; длинное — файлом через <code>sendDocument</code>. Для дайджеста этого хватает, для массовой рассылки — нет.</li>
+          <li><strong>Telegram.</strong> <code>sendMessage</code> — 1–4096 символов <em>после</em> разбора entities; длинное — файлом через <code>sendDocument</code> (до 50 МБ). Скачивание ботом через <code>getFile</code> — до 20 МБ. В один чат — не чаще 1 сообщения/с; при <code>429</code> ждите <code>retry_after</code>. Для массовой рассылки лимиты отдельные, а точный порог платных рассылок проверяйте: Bot API и FAQ/ToS расходятся.</li>
           <li><strong>Структура дайджеста.</strong> «Что изменилось» → топ-5 → ссылка на полный файл → дата. Формат «было → стало» читается лучше таблицы.</li>
           <li><strong>Идемпотентность доставки.</strong> Ключ по <code>run_id</code> или дате, чтобы ретрай не отправил сообщение дважды.</li>
           <li><strong>Расписание.</strong> Одно и то же время в таймзоне клиента. Не в три часа ночи и не «когда прогон закончится».</li>
@@ -82,7 +83,7 @@
           <p><strong>Частая ошибка.</strong> Присылать сырые данные без выводов. Превышать лимит длины. Файл без даты в имени. Дубли при повторе. Отправка в три часа ночи.</p>
         </div>
 
-        <p class="source"><strong>Практика:</strong> в «Job Radar» сделайте дайджест с топ-5 и полным XLSX. <strong>Источники:</strong> <a href="https://core.telegram.org/bots/api">Telegram Bot API</a> · <a href="https://openpyxl.readthedocs.io/">openpyxl</a></p>
+        <p class="source"><strong>Практика:</strong> в «Price Watch» сделайте дайджест с топ-5 и полным XLSX. <strong>Проверено:</strong> 08.12.2026. <strong>Источники:</strong> <a href="https://core.telegram.org/bots/api">Telegram Bot API</a> · <a href="https://openpyxl.readthedocs.io/">openpyxl</a></p>
       </section>
 
       <section class="topic" id="t12" data-topic="t12">
