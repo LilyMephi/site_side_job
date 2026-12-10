@@ -79,6 +79,24 @@
           <p><strong>Пример.</strong> На чистом VPS: <code>git clone</code>, <code>cp .env.example .env</code>, <code>docker compose up -d</code>. Через минуту сервис доступен по HTTPS, база в volume, бэкап уходит в 03:00.</p>
         </div>
 
+        <h3>Команды</h3>
+        <p>Минимальный образ: slim-база, пиннинг зависимостей, отдельный пользователь. Порт базы наружу не публикуем, фаервол оставляет только ssh и веб.</p>
+        <pre><code>FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+RUN useradd --create-home app &amp;&amp; chown -R app:app /app
+USER app
+CMD ["python", "-m", "scraper"]</code></pre>
+        <p>Фаервол и бэкап на сервере:</p>
+        <pre><code># только ssh и веб
+sudo ufw allow 22,80,443/tcp &amp;&amp; sudo ufw enable
+
+# бэкап по cron, файл старше 30 дней удаляется
+0 3 * * * /srv/app/backup.sh</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Секреты в образе или в git. Порт базы наружу. Контейнер под root. Нет бэкапа. Тег <code>latest</code> без пиннинга. Уверенность, что «локально работает» равно «на VPS заработает».</p>
         </div>
@@ -109,6 +127,23 @@
         <div class="example">
           <p><strong>Пример.</strong> Источник отдал <code>403</code> — через пять минут вам приходит сообщение, а не через день от клиента.</p>
         </div>
+
+        <h3>Код</h3>
+        <p>Readiness смотрит на свежесть последнего успешного прогона, а не на то, что процесс отвечает.</p>
+        <pre><code>import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+
+MAX_AGE = timedelta(hours=2)
+
+with sqlite3.connect("prices.db") as db:
+    row = db.execute("SELECT max(finished_at) FROM runs WHERE ok = 1").fetchone()
+
+last_run = datetime.fromisoformat(row[0]) if row and row[0] else None
+if last_run is None or datetime.now(timezone.utc) - last_run &gt; MAX_AGE:
+    print(f"not ready: last run {last_run}", file=sys.stderr)
+    sys.exit(1)
+print(f"ready: last run {last_run.isoformat()}")</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Healthcheck, который всегда отвечает <code>200</code>. Алерт на каждую ошибку. Логи без структуры. Метрики без порогов. Алерты в чат клиента.</p>

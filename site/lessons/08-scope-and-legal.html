@@ -79,6 +79,22 @@
           <p><strong>Пример.</strong> Пилот 5 тыс. → поток 40 тыс. → ретейнер 10 тыс. в месяц. Клиент прошёл путь без большого чека на старте.</p>
         </div>
 
+        <h3>Код</h3>
+        <p>Часы из скоупа: база, +3 часа на каждый следующий источник, +0,5 на поле, коэффициент на антибот и буфер 20%. Ставка — ваша, 2 000 ₽/ч в примере.</p>
+        <pre><code>BASE_HOURS = 8
+RATE = 2000
+
+def estimate(sources: int, fields: int, per_day: int, antibot: bool) -&gt; dict:
+    hours = BASE_HOURS + 3 * (sources - 1) + 0.5 * max(0, fields - 3)
+    if per_day &gt;= 24:
+        hours += 2
+    if antibot:
+        hours *= 1.4
+    hours *= 1.2
+    return {"hours": round(hours, 1), "price": int(round(hours * RATE, -3))}
+
+print(estimate(sources=3, fields=5, per_day=24, antibot=True))</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Оценка «на глаз». «Сделаю всё за 10 тысяч». Приёмка «когда понравится». Бесплатные правки. Не просить отзыв.</p>
         </div>
@@ -109,6 +125,16 @@
         <div class="example">
           <p><strong>Пример.</strong> Собираем цены — можно. Собираем телефоны продавцов — это персональные данные, не надо.</p>
         </div>
+
+        <h3>Команды</h3>
+        <p>robots.txt проверяется одной командой. Ответ 404 значит, что файла нет; это не разрешение на сбор и не запрет. Решение принимают ToS и закон.</p>
+        <pre><code># 404 = файла нет
+curl -s -o /dev/null -w '%{http_code}\n' \
+  https://books.toscrape.com/robots.txt
+
+# если файл есть — только запреты
+curl -s https://books.toscrape.com/robots.txt \
+  | grep -i '^disallow'</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> «robots разрешает — значит можно всё». Собирать ПДн. Работать без договора. Брать неограниченную ответственность. Перепродавать базу целиком.</p>

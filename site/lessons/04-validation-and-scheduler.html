@@ -79,6 +79,38 @@
           <p><strong>Пример.</strong> После релиза пришло 0 строк. Валидация не даёт отправить клиенту пустой дайджест, а шлёт вам алерт: «источник вернул 0, вероятно, изменилась вёрстка».</p>
         </div>
 
+        <h3>Код</h3>
+        <p>Схема проверяет одну запись, <code>run_problems</code> — прогон целиком. Если проверки не прошли, отчёт не уходит клиенту. Полная схема записи — в шпаргалке.</p>
+        <pre><code>from decimal import Decimal
+from pydantic import BaseModel, Field, field_validator
+
+class Listing(BaseModel):
+    source: str
+    external_id: str = Field(min_length=1)
+    title: str
+    price: Decimal | None = Field(default=None, gt=0)
+    in_stock: bool | None = None
+
+    @field_validator("title")
+    @classmethod
+    def compact(cls, value: str) -&gt; str:
+        return " ".join(value.split())
+
+def run_problems(rows: list[Listing], min_rows: int = 1, max_missing: float = 0.05) -&gt; list[str]:
+    problems: list[str] = []
+    if len(rows) &lt; min_rows:
+        problems.append(f"строк {len(rows)}, минимум {min_rows}")
+    if rows:
+        missing = sum(1 for row in rows if row.price is None) / len(rows)
+        if missing &gt; max_missing:
+            problems.append(f"без цены {missing:.0%}")
+    seen = set()
+    for row in rows:
+        if row.external_id in seen:
+            problems.append(f"дубль {row.external_id}")
+        seen.add(row.external_id)
+    return problems</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> <code>except Exception: pass</code> — данные тихо теряются. Проверять только типы и не проверять бизнес-смысл. Считать «0 строк» нормой. Писать <code>None</code> вместо ошибки. Валидировать после отправки.</p>
         </div>
@@ -109,6 +141,27 @@
         <div class="example">
           <p><strong>Пример.</strong> Прогон каждые 15 минут, предыдущий ещё идёт — новый не стартует. Контейнер упал и перезапустился — дублей в базе нет, потому что запись идёт через <code>upsert</code>.</p>
         </div>
+
+        <h3>Команды</h3>
+        <p>Таймер systemd с явным часовым поясом и <code>Persistent=true</code>: пропущенный запуск выполнится один раз после старта. <code>flock</code> не даёт запуску наложиться на предыдущий.</p>
+        <pre><code># /etc/systemd/system/scrape.service
+[Unit]
+Description=Price watch scrape
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/app
+ExecStart=/usr/bin/flock -n /tmp/scrape.lock /srv/app/.venv/bin/python -m scraper</code></pre>
+        <pre><code># /etc/systemd/system/scrape.timer
+[Timer]
+OnCalendar=*:0/15 Europe/Moscow
+Persistent=true
+
+[Install]
+WantedBy=timers.target</code></pre>
+        <pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now scrape.timer
+systemctl list-timers scrape.timer</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> <code>while True: sleep(3600)</code> без обработки исключений. Запуск каждую минуту при длительности пять. Cron без таймзоны. APScheduler в нескольких воркерах. Отсутствие блокировки. Окно <code>misfire_grace_time</code> меньше простоя: отчёт молча не придёт.</p>

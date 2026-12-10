@@ -79,6 +79,33 @@
           <p><strong>Пример.</strong> «3 товара подорожали, 1 исчез, 2 новых. Полный список — в файле за 07.12».</p>
         </div>
 
+        <h3>Код</h3>
+        <p>CSV с BOM открывается в Excel без кракозябр. Лимит Telegram — 4096 единиц UTF-16 после разбора entities, поэтому режем по этому счётчику, а не по длине строки в Python.</p>
+        <pre><code>import csv
+
+with open("digest-2026-12-09.csv", "w", encoding="utf-8-sig", newline="") as file:
+    writer = csv.writer(file, delimiter=";")
+    writer.writerow(["Товар", "Было", "Стало", "Изменение"])
+    writer.writerow(["Кофемолка Bork", "4 990", "5 690", "+14%"])
+
+def split_message(text: str, limit: int = 4096) -&gt; list[str]:
+    parts, current = [], ""
+    for line in text.splitlines(keepends=True):
+        while len((current + line).encode("utf-16-le")) // 2 &gt; limit:
+            if current:
+                parts.append(current.rstrip())
+                current = ""
+                continue
+            cut = limit
+            while len(line[:cut].encode("utf-16-le")) // 2 &gt; limit:
+                cut -= 1
+            parts.append(line[:cut])
+            line = line[cut:]
+        current += line
+    if current.strip():
+        parts.append(current.rstrip())
+    return parts</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Присылать сырые данные без выводов. Превышать лимит длины. Файл без даты в имени. Дубли при повторе. Отправка в три часа ночи.</p>
         </div>
@@ -108,6 +135,43 @@
 
         <div class="example">
           <p><strong>Пример.</strong> Клиент добавляет URL в <code>config.yaml</code>, перезапускает контейнер — и всё работает без вас.</p>
+        </div>
+
+        <h3>Конфиг и runbook</h3>
+        <p>Источники живут в конфиге, типовые сбои — в таблице на одну страницу. После передачи клиент разбирается с 403 и 429 сам.</p>
+        <pre><code>sources:
+  - name: price-watch
+    url: https://books.toscrape.com/
+    every: 6h
+    fields: [title, price, in_stock]
+
+report:
+  chat_id: ${TELEGRAM_CHAT_ID}
+  at: "09:00"
+  tz: Europe/Moscow</code></pre>
+        <div class="table-wrap">
+          <table class="rows">
+            <thead>
+              <tr><th>Симптом</th><th>Команда</th><th>Что делать</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Симптом">403 пять раз подряд</td>
+                <td data-label="Команда"><code>curl -sI -A 'Mozilla/5.0' $URL</code></td>
+                <td data-label="Что делать">Пауза 30 минут, снизить параллельность, написать вам</td>
+              </tr>
+              <tr>
+                <td data-label="Симптом">429</td>
+                <td data-label="Команда"><code>curl -sI $URL | grep -i retry-after</code></td>
+                <td data-label="Что делать">Ждать указанное время, повторы не форсировать</td>
+              </tr>
+              <tr>
+                <td data-label="Симптом">0 строк в прогоне</td>
+                <td data-label="Команда"><code>sqlite3 prices.db "select rows from runs order by started_at desc limit 1;"</code></td>
+                <td data-label="Что делать">Отчёт не отправлять, проверить селекторы</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <div class="mistake">

@@ -80,6 +80,22 @@
           <p><strong>Пример.</strong> «Покажи товары, где цена выросла больше чем на 10% за сутки» — один SQL-запрос по <code>snapshots</code>, без выгрузки всего в Python.</p>
         </div>
 
+        <h3>Команды</h3>
+        <p>Бэкап и ретеншн на живой базе: останавливать сервис не нужно.</p>
+        <pre><code># бэкап: .backup, а не cp
+sqlite3 prices.db ".backup '/srv/backup/prices-2026-12-09.db'"
+
+# копию проверяем сразу
+sqlite3 /srv/backup/prices-2026-12-09.db "PRAGMA integrity_check;"
+
+# ретеншн: снимки старше года
+sqlite3 prices.db "DELETE FROM snapshots
+  WHERE datetime(captured_at) &lt; datetime('now','-365 days');"
+
+# где кончается место
+sqlite3 prices.db "SELECT name, sum(pgsize)/1048576.0 AS mb
+  FROM dbstat GROUP BY name ORDER BY mb DESC;"</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Хранить только <code>last_price</code> и потерять историю. <code>INSERT</code> без уникального ключа — при ретрае два одинаковых снимка. Двадцать потоков на запись — «database is locked». Копирование файла базы вместо <code>.backup</code>.</p>
         </div>
@@ -108,8 +124,39 @@
         </ul>
 
         <div class="example">
-          <p><strong>Пример.</strong> «iPhone 15 128GB Black» и «iPhone 15 128 ГБ чёрный»: хеш не совпадёт, <code>token_set_ratio</code> — совпадёт, эмбеддинги — тоже.</p>
+          <p><strong>Пример.</strong> «Кофемолка Bork CMS 1200» и «Bork CMS-1200, кофемолка»: хеш не совпадёт из-за порядка слов, а <code>token_set_ratio</code> после нормализации даст 100. Склеивать такие пары можно, но только внутри блока по бренду.</p>
         </div>
+
+        <h3>Команды</h3>
+        <p>Нормализация сводит регистр, единицы и пунктуацию; хеш ловит точные совпадения, блокировка по бренду убирает сравнение каждой позиции с каждой.</p>
+        <pre><code>import hashlib
+import re
+from collections import defaultdict
+
+from rapidfuzz import fuzz
+
+UNITS = {"гб": "gb", "тб": "tb", "мб": "mb"}
+
+def normalize(title: str) -&gt; str:
+    text = " ".join(title.lower().replace("ё", "е").split())
+    text = re.sub(r"(\d)\s*(гб|тб|мб|gb|tb|mb)",
+                  lambda m: f"{m.group(1)} {UNITS.get(m.group(2), m.group(2))}", text)
+    text = re.sub(r"[^\w\s]", " ", text)
+    return " ".join(text.split())
+
+def dedup_key(title: str) -&gt; str:
+    return hashlib.sha1(normalize(title).encode("utf-8")).hexdigest()
+
+def candidates(items: list[dict], threshold: int = 85):
+    groups = defaultdict(list)
+    for item in items:
+        groups[item["brand"]].append(item)
+    for group in groups.values():
+        for index, left in enumerate(group):
+            for right in group[index + 1:]:
+                score = fuzz.token_set_ratio(normalize(left["title"]), normalize(right["title"]))
+                if score &gt;= threshold:
+                    yield left["id"], right["id"], round(score)</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Дедуп по сырому названию. Порог 0,8 «на глаз» без проверки на парах. Склейка <code>Pro</code> и <code>Pro Max</code>. O(n²) на 100k позиций. Дедуп после того, как история уже записана.</p>

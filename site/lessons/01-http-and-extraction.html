@@ -81,6 +81,23 @@
           <p><strong>Пример.</strong> Карточка товара на маркетплейсе. В исходном HTML — только каркас и кнопки. В Network видно запрос <code>GET /api/v1/products/123/offers?limit=100&amp;offset=0</code>, ответ — JSON с ценами продавцов. Вместо Playwright и парсинга DOM вы делаете <code>httpx.get(...).json()</code> и получаете те же данные быстрее, стабильнее и с пагинацией через <code>offset</code>.</p>
         </div>
 
+        <h3>Команды</h3>
+        <p>Заголовки приходят раньше тела: код ответа, тип контента, кеш и лимиты.</p>
+        <pre><code># заголовки: тип, кеш, лимиты, редирект
+curl -sSI https://books.toscrape.com/ \
+  | grep -iE '^(HTTP/|content-type|etag|retry-after|location)'
+
+# тело в файл + метрики одной строкой
+curl -sS -o page.html \
+  -w 'status=%{http_code} type=%{content_type} time=%{time_total}\n' \
+  https://books.toscrape.com/catalogue/page-1.html
+
+# повтор с ETag: 304 значит, что тело не изменилось
+ETAG=$(curl -sSI https://books.toscrape.com/ \
+  | awk -F': ' 'tolower($1)=="etag"{print $2}' | tr -d '\r')
+curl -sS -H "If-None-Match: $ETAG" -o /dev/null \
+  -w 'status=%{http_code}\n' https://books.toscrape.com/</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Сразу тащить Playwright, не заглянув в Network. Вторая: копировать cURL целиком, вместе с одноразовыми заголовками, и удивляться, что запрос не повторяется. Третья: игнорировать <code>429</code> и <code>Retry-After</code> и долбить сервер, пока он не начнёт отдавать <code>403</code>.</p>
         </div>
@@ -112,6 +129,24 @@
         <div class="example">
           <p><strong>Пример.</strong> <code>"1 299,00 ₽"</code> → <code>Decimal("1299.00")</code>; <code>"4,8 из 5"</code> → <code>4.8</code>; отсутствие цены → <code>None</code>, а не <code>0</code> — иначе отчёт решит, что товар бесплатный, и построит неверный график.</p>
         </div>
+
+        <h3>Код</h3>
+        <p>Поля берём по устойчивым якорям, цену собираем в <code>Decimal</code>. Файл <code>page.html</code> сохранён командой из темы 01. В selectolax 1.0 старый бэкенд отключён, рабочий импорт — из <code>lexbor</code>.</p>
+        <pre><code>from decimal import Decimal
+from pathlib import Path
+
+from selectolax.lexbor import LexborHTMLParser
+
+def to_price(text: str) -&gt; Decimal | None:
+    digits = "".join(ch for ch in text.replace(",", ".") if ch.isdigit() or ch == ".")
+    return Decimal(digits) if digits else None
+
+tree = LexborHTMLParser(Path("page.html").read_text(encoding="utf-8"))
+
+for card in tree.css("article.product_pod"):
+    title = card.css_first("h3 a").attributes.get("title", "")
+    price = to_price(card.css_first(".price_color").text())
+    print(title, price)</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Парсить HTML регулярками — ломается на вложенности и атрибутах. Брать первый селектор, который сработал сегодня. Хранить цену строкой и потом не мочь её сравнить. Не проверять, что поле есть на всех страницах. Не смотреть на кодировку.</p>

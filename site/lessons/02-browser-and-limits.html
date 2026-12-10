@@ -111,6 +111,25 @@
           <p><strong>Пример.</strong> 5 000 URL, семафор на 5. <code>429</code> с <code>Retry-After: 30</code> — пауза и повтор. <code>404</code> — пометить «страницы нет» и идти дальше. Пятый <code>403</code> подряд — стоп и алерт.</p>
         </div>
 
+        <h3>Код</h3>
+        <p>Сервер присылает <code>Retry-After</code> числом секунд или HTTP-датой. Пауза перед повтором — экспоненциальная, со случайной добавкой.</p>
+        <pre><code>import random
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+def retry_after(value: str | None) -&gt; float:
+    if not value:
+        return 0.0
+    if value.strip().isdigit():
+        return float(value)
+    when = parsedate_to_datetime(value)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+
+def backoff(attempt: int, base: float = 1.0, cap: float = 60.0) -&gt; float:
+    return random.uniform(0, min(cap, base * 2 ** attempt))</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> <code>gather</code> на 10 000 задач без семафора. Ретрай на <code>404</code>. Фиксированный <code>sleep(1)</code> вместо backoff. <code>except Exception: pass</code>, из-за которого данные тихо теряются. Отсутствие таймаутов: прогон «висит», а вы думаете, что он работает. Повтор <code>POST</code> без ключа идемпотентности.</p>
         </div>

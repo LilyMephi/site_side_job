@@ -79,6 +79,13 @@
           <p><strong>Пример.</strong> «Вы теряете N% маржи, потому что не видите цены конкурента. Настрою сбор с 3 источников и дайджест в Telegram. Пилот на 2 недели — 5 000 ₽».</p>
         </div>
 
+        <h3>Код</h3>
+        <p>Сколько недель работы менеджера покрывает пилот. Пять часов в неделю по 800 ₽ — это 4 000 ₽ экономии; пилот за 5 000 ₽ окупается за 1,25 недели.</p>
+        <pre><code>def payback_weeks(hours_saved: float, hourly_rate: float, pilot_price: float) -&gt; float:
+    return pilot_price / (hours_saved * hourly_rate)
+
+print(round(payback_weeks(hours_saved=5, hourly_rate=800, pilot_price=5000), 2))</code></pre>
+
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Продавать технологию. Брать всех подряд. Обещать «всё». Писать «цена по договорённости».</p>
         </div>
@@ -109,6 +116,20 @@
         <div class="example">
           <p><strong>Пример.</strong> На «дорого»: «Пилот 5 тыс. — это два-три часа вашего менеджера. Если данные не нужны, вы просто не продлеваете».</p>
         </div>
+
+        <h3>Код</h3>
+        <p>Воронка считается из той же таблицы, куда вы пишете лидов. Файл <code>leads.csv</code> с колонками <code>company;status;next_step</code>.</p>
+        <pre><code>import csv
+import sys
+from collections import Counter
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    rows = list(csv.DictReader(file, delimiter=";"))
+
+stage = Counter(row["status"] for row in rows)
+print("отправлено", len(rows))
+for name in ("ответ", "диагностика", "пилот"):
+    print(name, stage[name])</code></pre>
 
         <div class="mistake">
           <p><strong>Частая ошибка.</strong> Одинаковые массовые сообщения. Пять касаний. Спорить. Не фиксировать лидов. Сразу давать скидку.</p>

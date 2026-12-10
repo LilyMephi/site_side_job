@@ -688,7 +688,19 @@ a.card {
 
 /* ---------- Tables ---------- */
 
-.table-wrap { overflow-x: auto; margin: 0 0 var(--space-5); }
+.table-wrap {
+  overflow-x: auto;
+  margin: 0 0 var(--space-5);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) var(--surface);
+}
+
+.table-wrap::-webkit-scrollbar { height: 8px; }
+.table-wrap::-webkit-scrollbar-track { background: var(--surface); }
+.table-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
 
 table {
   width: 100%;
@@ -712,6 +724,38 @@ th {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 600;
+}
+
+/* На узком экране таблица с class="rows" разбирается на карточки */
+@media (max-width: 600px) {
+  table.rows,
+  table.rows tbody,
+  table.rows tr,
+  table.rows td { display: block; width: auto; }
+
+  table.rows thead { display: none; }
+
+  table.rows tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  table.rows tr:last-child { border-bottom: 0; }
+
+  table.rows td {
+    padding: 0.15rem 0;
+    border: 0;
+  }
+
+  table.rows td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--muted);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
 }
 
 /* ---------- Callouts / lists ---------- */
